@@ -415,6 +415,7 @@ const state = {
     step: 0,
     completed: false,
     capturesDuringGuide: 0,
+    doneSteps: { select: false, collect: false, capture: false, expand: false },
   },
   floatingTexts: [],
   particles: [],
@@ -472,6 +473,7 @@ const dom = {
   tutorialTitle: document.getElementById("tutorial-title"),
   tutorialText: document.getElementById("tutorial-text"),
   tutorialHint: document.getElementById("tutorial-hint"),
+  tutorialChecklist: document.getElementById("tutorial-checklist"),
   tutorialPrev: document.getElementById("btn-tutorial-prev"),
   tutorialNext: document.getElementById("btn-tutorial-next"),
   tutorialSkip: document.getElementById("btn-tutorial-skip"),
@@ -2097,6 +2099,7 @@ function startTutorial(force = false) {
   state.tutorial.active = true;
   state.tutorial.step = 0;
   state.tutorial.capturesDuringGuide = 0;
+  state.tutorial.doneSteps = { select: false, collect: false, capture: false, expand: false };
   renderTutorialUI();
   updateHUD();
 }
@@ -2132,19 +2135,27 @@ function finishTutorial(celebrate = true) {
 function notifyTutorialAction(action) {
   if (!state.tutorial.active || state.selectedLevelId !== 0) return;
   const step = state.tutorial.step;
-  if (action === "select" && step === 0) {
-    soundEngine.playTestChime();
-    setTutorialStep(1);
-  } else if (action === "collect" && step === 1) {
-    soundEngine.playTestChime();
-    setTutorialStep(2);
+  if (action === "select") {
+    state.tutorial.doneSteps.select = true;
+    if (step === 0) {
+      soundEngine.playTestChime();
+      setTutorialStep(1);
+    } else renderTutorialUI();
+  } else if (action === "collect") {
+    state.tutorial.doneSteps.collect = true;
+    if (step === 1) {
+      soundEngine.playTestChime();
+      setTutorialStep(2);
+    } else renderTutorialUI();
   } else if (action === "capture") {
+    state.tutorial.doneSteps.capture = true;
     state.tutorial.capturesDuringGuide += 1;
     if (step <= 2) {
       setTutorialStep(3);
     } else if (step === 3 && state.tutorial.capturesDuringGuide >= 2) {
+      state.tutorial.doneSteps.expand = true;
       finishTutorial(true);
-    }
+    } else renderTutorialUI();
   }
 }
 
@@ -2252,9 +2263,26 @@ function renderTutorialUI() {
   dom.tutorialNext.textContent = stepIdx === TUTORIAL_STEPS.length - 1 ? "Finish ✓" : "Next →";
 
   dom.tutorialDots.innerHTML = TUTORIAL_STEPS.map((_, idx) => {
-    const cls = idx < stepIdx ? "done" : idx === stepIdx ? "active" : "";
+    const cls = state.tutorial.doneSteps[TUTORIAL_STEPS[idx].id] ? "done" : idx === stepIdx ? "active" : "";
     return `<span class="tutorial-dot ${cls}"></span>`;
   }).join("");
+
+  if (dom.tutorialChecklist) {
+    const labels = ["Select", "Collect", "Capture", "Expand"];
+    dom.tutorialChecklist.innerHTML = "";
+    TUTORIAL_STEPS.forEach((st, idx) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      const isDone = !!state.tutorial.doneSteps[st.id];
+      btn.className = `tutorial-check-item ${isDone ? "done" : idx === stepIdx ? "active" : ""}`;
+      btn.textContent = `${isDone ? "✓ " : ""}${labels[idx]}`;
+      btn.addEventListener("click", () => {
+        soundEngine.playClick();
+        setTutorialStep(idx);
+      });
+      dom.tutorialChecklist.appendChild(btn);
+    });
+  }
 }
 
 function renderInspector() {
