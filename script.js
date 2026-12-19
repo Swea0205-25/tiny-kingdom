@@ -210,12 +210,32 @@ const LEVELS = [
   {
     id: 2,
     name: "Highland Crown",
-    difficulty: "Expert",
+    difficulty: "Hard",
     zonesCount: 12,
-    description: "Rugged alpine passes guard ancient mines surrounding a grand highland valley.",
+    timeLimit: 290,
+    description: "Alpine passes, rival expansion, scarce supplies, and boulder-choked frontiers.",
     swatch: "linear-gradient(135deg, #475569 0%, #659956 55%, #b45309 100%)",
-    castle: { x: 640, y: 520, name: "Crownspire Fortress", radius: 126 },
-    startingResources: { wood: 80, stone: 65, food: 65, gold: 70 },
+    castle: { x: 640, y: 535, name: "Crownspire Fortress", radius: 126 },
+    rivalCastle: { x: 640, y: 175, name: "Ironfang Keep", radius: 102 },
+    startingRivalZones: [],
+    rivalInterval: 18,
+    shortageInterval: 46,
+    startingResources: { wood: 72, stone: 52, food: 60, gold: 64 },
+    blockers: [
+      { id: "b3_1", label: "Pass Guard", points: [[300, 355], [535, 355]], speed: 0.21, radius: 22, phase: 0.0 },
+      { id: "b3_2", label: "Ridge Guard", points: [[980, 355], [745, 355]], speed: 0.2, radius: 22, phase: 0.4 },
+    ],
+    boulders: [
+      { x: 385, y: 565, r: 24 },
+      { x: 895, y: 565, r: 24 },
+      { x: 640, y: 390, r: 20 },
+      { x: 430, y: 210, r: 18 },
+      { x: 850, y: 210, r: 18 },
+    ],
+    objectives: [
+      { id: "l3_mines", label: "Seize both Crown Gold Mines", type: "zoneIds", zoneIds: ["h11", "h12"] },
+      { id: "l3_dom", label: "Hold 9+ zones (ahead of rival)", type: "dominance", target: 9 },
+    ],
     theme: { grassA: "#6e9e5b", grassB: "#5a864a", grassLight: "#82b46b", shore: "#d8ccb0" },
     rivers: [
       {
@@ -628,6 +648,38 @@ function drawMountain(c, x, y, s) {
   c.fill();
 }
 
+function drawBoulderObstacle(c, x, y, r) {
+  c.save();
+  c.fillStyle = "rgba(15, 23, 42, 0.28)";
+  c.beginPath();
+  c.ellipse(x + 4, y + r * 0.45, r * 1.05, r * 0.48, 0, 0, Math.PI * 2);
+  c.fill();
+
+  c.fillStyle = "#64748b";
+  c.strokeStyle = "#334155";
+  c.lineWidth = 2;
+  c.beginPath();
+  c.moveTo(x - r, y + r * 0.25);
+  c.lineTo(x - r * 0.65, y - r * 0.7);
+  c.lineTo(x + r * 0.25, y - r * 0.85);
+  c.lineTo(x + r, y - r * 0.15);
+  c.lineTo(x + r * 0.72, y + r * 0.45);
+  c.lineTo(x - r * 0.5, y + r * 0.52);
+  c.closePath();
+  c.fill();
+  c.stroke();
+
+  c.fillStyle = "rgba(226, 232, 240, 0.35)";
+  c.beginPath();
+  c.moveTo(x - r * 0.62, y - r * 0.62);
+  c.lineTo(x + r * 0.18, y - r * 0.76);
+  c.lineTo(x + r * 0.08, y - r * 0.15);
+  c.lineTo(x - r * 0.45, y - r * 0.05);
+  c.closePath();
+  c.fill();
+  c.restore();
+}
+
 function drawBridge(c, x, y, angle) {
   c.save();
   c.translate(x, y);
@@ -1034,6 +1086,9 @@ function buildTerrainCanvas(level) {
   [...level.mountains]
     .sort((a, b) => a.y - b.y)
     .forEach((m) => drawMountain(c, m.x, m.y, m.s));
+
+  // Decorative strategic boulder obstacles
+  (level.boulders || []).forEach((b) => drawBoulderObstacle(c, b.x, b.y, b.r));
 
   // Subtle inner map vignette
   const vig = c.createRadialGradient(WORLD_WIDTH * 0.5, WORLD_HEIGHT * 0.5, 290, WORLD_WIDTH * 0.5, WORLD_HEIGHT * 0.5, 760);
