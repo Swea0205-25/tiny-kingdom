@@ -132,8 +132,8 @@ const LEVELS = [
     castle: { x: 640, y: 365, name: "Riverwatch Citadel", radius: 128 },
     startingResources: { wood: 78, stone: 54, food: 68, gold: 70 },
     blockers: [
-      { id: "b1", label: "River Raider", points: [[385, 165], [385, 555]], speed: 0.22, radius: 26, phase: 0.0 },
-      { id: "b2", label: "East Sentinel", points: [[895, 555], [895, 165]], speed: 0.2, radius: 26, phase: 0.5 },
+      { id: "b1", label: "River Raider", points: [[225, 225], [225, 505]], speed: 0.19, radius: 24, phase: 0.0 },
+      { id: "b2", label: "East Sentinel", points: [[1055, 505], [1055, 225]], speed: 0.18, radius: 24, phase: 0.5 },
     ],
     theme: { grassA: "#6aa85c", grassB: "#57924b", grassLight: "#7cb96b", shore: "#ded0a3" },
     rivers: [
@@ -1162,6 +1162,9 @@ function renderMap(t, dt) {
   // Interactive Level 1 tutorial spotlight ring & pointer tag
   drawTutorialSpotlight(ctx, t);
 
+  // Predictable animated moving blockers & patrol tracks
+  drawBlockers(ctx, t);
+
   // Subtle click ripple feedback
   updateAndDrawClickRipples(ctx, dt);
 
@@ -1407,6 +1410,10 @@ function updateResourceSimulation(dt) {
   // Advance active zone capture animations & harvest bubbles
   state.zones.forEach((z) => {
     if (z.captureStatus === "capturing") {
+      if (z.blocked) {
+        // Fair collision: pause capture without losing resources
+        return;
+      }
       z.captureProgress += dt / 0.85;
       if (z.captureProgress >= 1) {
         completeZoneCapture(z);
@@ -1420,6 +1427,102 @@ function updateResourceSimulation(dt) {
         if (state.selectedId === z.id) renderInspector();
       }
     }
+  });
+
+  // Update moving blockers & collision states
+  updateBlockers(dt);
+}
+
+function updateBlockers(dt) {
+  state.zones.forEach((z) => {
+    z.blocked = false;
+  });
+  state.blockers.forEach((b) => {
+    b.t += dt * b.speed * b.dir;
+    if (b.t >= 1) {
+      b.t = 1;
+      b.dir = -1;
+    } else if (b.t <= 0) {
+      b.t = 0;
+      b.dir = 1;
+    }
+    const eased = 0.5 - 0.5 * Math.cos(b.t * Math.PI);
+    const p0 = b.points[0];
+    const p1 = b.points[b.points.length - 1];
+    b.x = p0[0] + (p1[0] - p0[0]) * eased;
+    b.y = p0[1] + (p1[1] - p0[1]) * eased;
+
+    b.collidingZoneIds = [];
+    state.zones.forEach((z) => {
+      if (z.ownership === "player") return;
+      const dist = Math.hypot(b.x - z.x, b.y - z.y);
+      if (dist <= b.radius + 58) {
+        z.blocked = true;
+        b.collidingZoneIds.push(z.id);
+      }
+    });
+  });
+}
+
+function drawBlockers(c, t) {
+  if (!state.blockers.length) return;
+  state.blockers.forEach((b) => {
+    const p0 = b.points[0];
+    const p1 = b.points[b.points.length - 1];
+    c.save();
+    // Predictable patrol track
+    c.strokeStyle = "rgba(239, 68, 68, 0.42)";
+    c.lineWidth = 3;
+    c.setLineDash([8, 8]);
+    c.beginPath();
+    c.moveTo(p0[0], p0[1]);
+    c.lineTo(p1[0], p1[1]);
+    c.stroke();
+    c.setLineDash([]);
+
+    // Patrol endpoints
+    [p0, p1].forEach(([ex, ey]) => {
+      c.fillStyle = "rgba(248, 113, 113, 0.55)";
+      c.beginPath();
+      c.arc(ex, ey, 5, 0, Math.PI * 2);
+      c.fill();
+    });
+
+    // Collision danger aura
+    const colliding = b.collidingZoneIds.length > 0;
+    const auraR = b.radius + 14 + Math.sin(t * 6) * 3;
+    c.fillStyle = colliding ? "rgba(239, 68, 68, 0.28)" : "rgba(249, 115, 22, 0.16)";
+    c.strokeStyle = colliding ? "#ef4444" : "rgba(251, 146, 60, 0.72)";
+    c.lineWidth = colliding ? 2.6 : 1.8;
+    c.beginPath();
+    c.arc(b.x, b.y, auraR, 0, Math.PI * 2);
+    c.fill();
+    c.stroke();
+
+    // Armored sentinel emblem
+    c.fillStyle = "#991b1b";
+    c.strokeStyle = "#fde68a";
+    c.lineWidth = 2.4;
+    c.beginPath();
+    c.arc(b.x, b.y, b.radius * 0.78, 0, Math.PI * 2);
+    c.fill();
+    c.stroke();
+
+    c.font = "16px 'Segoe UI Emoji', 'Apple Color Emoji', sans-serif";
+    c.textAlign = "center";
+    c.textBaseline = "middle";
+    c.fillText("🛡️", b.x, b.y + 1);
+
+    // Compact label
+    c.font = "800 9px 'Segoe UI', system-ui, sans-serif";
+    const lw = c.measureText(b.label.toUpperCase()).width + 10;
+    c.fillStyle = "rgba(127, 29, 29, 0.92)";
+    c.beginPath();
+    c.roundRect(b.x - lw * 0.5, b.y + b.radius * 0.8 + 4, lw, 14, 999);
+    c.fill();
+    c.fillStyle = "#fef2f2";
+    c.fillText(b.label.toUpperCase(), b.x, b.y + b.radius * 0.8 + 11.5);
+    c.restore();
   });
 }
 
@@ -1662,11 +1765,11 @@ function drawResourceZone(c, z, t) {
   c.fillText(tagText, z.x, by + 0.5);
 
   // Status badge above zone
-  const statusLabel = owned ? "OWNED" : capturing ? `${Math.round(z.captureProgress * 100)}%` : affordable ? "CAPTURE" : available ? "AVAILABLE" : "LOCKED";
+  const statusLabel = owned ? "OWNED" : z.blocked ? "BLOCKED" : capturing ? `${Math.round(z.captureProgress * 100)}%` : affordable ? "CAPTURE" : available ? "AVAILABLE" : "LOCKED";
   c.font = "800 9px 'Segoe UI', system-ui, sans-serif";
   const sw = c.measureText(statusLabel).width + 12;
   const sy = z.y - 35;
-  c.fillStyle = owned ? "#1d4ed8" : capturing ? "#0284c7" : affordable ? "#ca8a04" : available ? "#475569" : "rgba(15, 23, 42, 0.8)";
+  c.fillStyle = owned ? "#1d4ed8" : z.blocked ? "#b91c1c" : capturing ? "#0284c7" : affordable ? "#ca8a04" : available ? "#475569" : "rgba(15, 23, 42, 0.8)";
   c.beginPath();
   c.roundRect(z.x - sw * 0.5, sy - 7, sw, 14, 999);
   c.fill();
@@ -1889,6 +1992,11 @@ function startZoneCapture(zone) {
   if (zone.captureStatus !== "available") {
     soundEngine.playError();
     spawnFloatingText(zone.x, zone.y - 32, "Capture adjacent zone first", "#fca5a5", 13);
+    return false;
+  }
+  if (zone.blocked) {
+    soundEngine.playError();
+    spawnFloatingText(zone.x, zone.y - 32, "Blocked! Wait for patrol", "#fca5a5", 13);
     return false;
   }
   if (!canAfford(zone.cost)) {
@@ -2385,8 +2493,8 @@ function renderInspector() {
       })
       .join("");
     const affordable = canAfford(z.cost);
-    dom.inspectorAction.disabled = !affordable;
-    dom.inspectorAction.textContent = affordable ? "Capture Zone" : "Need Resources";
+    dom.inspectorAction.disabled = !affordable || !!z.blocked;
+    dom.inspectorAction.textContent = z.blocked ? "Blocked by Patrol" : affordable ? "Capture Zone" : "Need Resources";
   } else {
     dom.inspectorStatus.textContent = "Locked";
     dom.inspectorStatus.className = "status-chip locked";
