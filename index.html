@@ -65,6 +65,25 @@
     <main id="stage" class="stage">
       <canvas id="gameCanvas" aria-label="Tiny Kingdom Strategy Map"></canvas>
 
+      <!-- Selected Zone / Castle Inspector Card -->
+      <aside id="inspector" class="inspector hidden" aria-live="polite">
+        <div class="inspector-main">
+          <div class="inspector-icon" id="inspector-icon">🌲</div>
+          <div class="inspector-info">
+            <div class="inspector-title-row">
+              <strong id="inspector-name">Zone Name</strong>
+              <span id="inspector-status" class="status-chip">Available</span>
+            </div>
+            <div id="inspector-subtitle" class="inspector-subtitle">Lumber Mill • +3 Wood / tick</div>
+          </div>
+        </div>
+        <div id="inspector-costs" class="inspector-costs"></div>
+        <div class="inspector-actions">
+          <button id="btn-inspector-action" class="menu-btn primary compact" type="button">Capture Zone</button>
+          <button id="btn-inspector-close" class="icon-btn small" type="button" title="Close Inspector" aria-label="Close">×</button>
+        </div>
+      </aside>
+
       <!-- Main Menu Overlay -->
       <section id="main-menu" class="menu-overlay" aria-label="Main Menu">
         <div class="menu-card">

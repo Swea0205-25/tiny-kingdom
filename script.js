@@ -317,6 +317,28 @@ const soundEngine = {
     this.playTone(659.25, 0.18, "triangle", 0.18, 0.08);
     this.playTone(783.99, 0.28, "triangle", 0.2, 0.16);
   },
+
+  playCaptureStart() {
+    this.playTone(330, 0.14, "sawtooth", 0.09, 0);
+    this.playTone(440, 0.18, "triangle", 0.14, 0.06);
+  },
+
+  playCaptureComplete() {
+    this.playTone(392.0, 0.18, "triangle", 0.18, 0);
+    this.playTone(523.25, 0.2, "triangle", 0.2, 0.08);
+    this.playTone(659.25, 0.22, "triangle", 0.2, 0.16);
+    this.playTone(783.99, 0.36, "triangle", 0.22, 0.24);
+  },
+
+  playCollect() {
+    this.playTone(660, 0.09, "sine", 0.16, 0);
+    this.playTone(990, 0.16, "triangle", 0.18, 0.06);
+  },
+
+  playError() {
+    this.playTone(190, 0.14, "sawtooth", 0.09, 0);
+    this.playTone(155, 0.16, "sawtooth", 0.08, 0.08);
+  },
 };
 
 /* ------------------ Deterministic PRNG ------------------ */
@@ -343,6 +365,9 @@ const state = {
   incomeTimer: 0,
   totalGathered: 0,
   zones: [],
+  selectedId: null,
+  castleTaxTimer: 0,
+  castleTaxReady: false,
   floatingTexts: [],
   particles: [],
   terrainCanvas: null,
@@ -380,6 +405,14 @@ const dom = {
   levelName: document.getElementById("hud-level-name"),
   territoryFill: document.getElementById("territory-fill"),
   territoryLabel: document.getElementById("territory-label"),
+  inspector: document.getElementById("inspector"),
+  inspectorIcon: document.getElementById("inspector-icon"),
+  inspectorName: document.getElementById("inspector-name"),
+  inspectorStatus: document.getElementById("inspector-status"),
+  inspectorSubtitle: document.getElementById("inspector-subtitle"),
+  inspectorCosts: document.getElementById("inspector-costs"),
+  inspectorAction: document.getElementById("btn-inspector-action"),
+  inspectorClose: document.getElementById("btn-inspector-close"),
   toggleMasterSound: document.getElementById("toggle-master-sound"),
   toggleAmbient: document.getElementById("toggle-ambient"),
   sliderSfx: document.getElementById("slider-sfx"),
@@ -1189,7 +1222,35 @@ function updateResourceSimulation(dt) {
   if (state.incomeTimer >= 2.2) {
     state.incomeTimer -= 2.2;
     addResources(state.rates, null, false);
+    if (state.selectedId) renderInspector();
   }
+
+  // Castle tax cycle
+  if (!state.castleTaxReady) {
+    state.castleTaxTimer += dt;
+    if (state.castleTaxTimer >= 8) {
+      state.castleTaxTimer = 0;
+      state.castleTaxReady = true;
+      if (state.selectedId === "castle") renderInspector();
+    }
+  }
+
+  // Advance active zone capture animations & harvest bubbles
+  state.zones.forEach((z) => {
+    if (z.captureStatus === "capturing") {
+      z.captureProgress += dt / 0.85;
+      if (z.captureProgress >= 1) {
+        completeZoneCapture(z);
+      }
+    } else if (z.ownership === "player" && !z.harvestReady) {
+      z.harvestTimer += dt;
+      if (z.harvestTimer >= 9.5) {
+        z.harvestTimer = 0;
+        z.harvestReady = true;
+        if (state.selectedId === z.id) renderInspector();
+      }
+    }
+  });
 }
 
 /* ------------------ UI / Menu Logic ------------------ */
@@ -1329,9 +1390,26 @@ function drawZoneConnections(c, level, t) {
 function drawResourceZone(c, z, t) {
   const owned = z.ownership === "player";
   const available = z.captureStatus === "available";
+  const capturing = z.captureStatus === "capturing";
   const affordable = available && canAfford(z.cost);
+  const selected = state.selectedId === z.id;
 
   c.save();
+  if (selected) {
+    c.save();
+    c.beginPath();
+    c.arc(z.x, z.y + 4, 49 + Math.sin(t * 5) * 2, 0, Math.PI * 2);
+    c.strokeStyle = "#ffffff";
+    c.lineWidth = 3;
+    c.stroke();
+    c.beginPath();
+    c.arc(z.x, z.y + 4, 52 + Math.sin(t * 5) * 2, 0, Math.PI * 2);
+    c.strokeStyle = owned ? KINGDOM_COLOR_LIGHT : "#facc15";
+    c.lineWidth = 2;
+    c.stroke();
+    c.restore();
+  }
+
   if (!owned) {
     const pulse = affordable ? 1 + Math.sin(t * 4.2 + z.x * 0.02) * 0.06 : 1;
     c.save();
@@ -1403,16 +1481,54 @@ function drawResourceZone(c, z, t) {
   c.fillText(tagText, z.x, by + 0.5);
 
   // Status badge above zone
-  const statusLabel = owned ? "OWNED" : z.captureStatus === "capturing" ? "CLAIMING" : affordable ? "CAPTURE" : available ? "AVAILABLE" : "LOCKED";
+  const statusLabel = owned ? "OWNED" : capturing ? `${Math.round(z.captureProgress * 100)}%` : affordable ? "CAPTURE" : available ? "AVAILABLE" : "LOCKED";
   c.font = "800 9px 'Segoe UI', system-ui, sans-serif";
   const sw = c.measureText(statusLabel).width + 12;
   const sy = z.y - 35;
-  c.fillStyle = owned ? "#1d4ed8" : affordable ? "#ca8a04" : available ? "#475569" : "rgba(15, 23, 42, 0.8)";
+  c.fillStyle = owned ? "#1d4ed8" : capturing ? "#0284c7" : affordable ? "#ca8a04" : available ? "#475569" : "rgba(15, 23, 42, 0.8)";
   c.beginPath();
   c.roundRect(z.x - sw * 0.5, sy - 7, sw, 14, 999);
   c.fill();
   c.fillStyle = "#ffffff";
   c.fillText(statusLabel, z.x, sy + 0.5);
+
+  // Active capture radial progress ring
+  if (capturing) {
+    c.save();
+    c.strokeStyle = "rgba(15, 23, 42, 0.65)";
+    c.lineWidth = 6;
+    c.beginPath();
+    c.arc(z.x, z.y + 4, 43, 0, Math.PI * 2);
+    c.stroke();
+
+    c.strokeStyle = "#38bdf8";
+    c.lineWidth = 5;
+    c.lineCap = "round";
+    c.beginPath();
+    c.arc(z.x, z.y + 4, 43, -Math.PI * 0.5, -Math.PI * 0.5 + z.captureProgress * Math.PI * 2);
+    c.stroke();
+    c.restore();
+  }
+
+  // Collectible harvest bubble on owned zones
+  if (owned && z.harvestReady) {
+    const bob = Math.sin(t * 4.5 + z.x) * 4;
+    const bx = z.x - 24;
+    const by = z.y - 26 + bob;
+    c.save();
+    c.fillStyle = "rgba(255, 251, 235, 0.96)";
+    c.strokeStyle = RESOURCE_META[z.type].color;
+    c.lineWidth = 2.4;
+    c.beginPath();
+    c.arc(bx, by, 14, 0, Math.PI * 2);
+    c.fill();
+    c.stroke();
+    c.font = "14px 'Segoe UI Emoji', 'Apple Color Emoji', sans-serif";
+    c.textAlign = "center";
+    c.textBaseline = "middle";
+    c.fillText(RESOURCE_META[z.type].icon, bx, by + 1);
+    c.restore();
+  }
 
   c.restore();
 }
@@ -1556,6 +1672,9 @@ function initializeLevelState() {
     harvestTimer: 0,
     harvestReady: false,
   }));
+  state.selectedId = null;
+  state.castleTaxTimer = 0;
+  state.castleTaxReady = false;
   state.incomeTimer = 0;
   state.totalGathered = 0;
   state.floatingTexts = [];
@@ -1565,7 +1684,173 @@ function initializeLevelState() {
   state.territoryDirty = true;
   ensureTerrainCache();
   ensureTerritoryCanvas();
+  renderInspector();
   updateHUD();
+}
+
+function startZoneCapture(zone) {
+  if (!zone || zone.ownership === "player" || zone.captureStatus === "capturing") return false;
+  if (zone.captureStatus !== "available") {
+    soundEngine.playError();
+    spawnFloatingText(zone.x, zone.y - 32, "Capture adjacent zone first", "#fca5a5", 13);
+    return false;
+  }
+  if (!canAfford(zone.cost)) {
+    soundEngine.playError();
+    spawnFloatingText(zone.x, zone.y - 32, "Not enough resources", "#fca5a5", 13);
+    return false;
+  }
+  spendResources(zone.cost);
+  zone.captureStatus = "capturing";
+  zone.captureProgress = 0;
+  soundEngine.playCaptureStart();
+  spawnParticles(zone.x, zone.y, "#38bdf8", 10);
+  renderInspector();
+  return true;
+}
+
+function completeZoneCapture(zone) {
+  zone.ownership = "player";
+  zone.captureStatus = "owned";
+  zone.captureProgress = 1;
+  zone.harvestTimer = 0;
+  zone.harvestReady = true;
+
+  addResources(zone.captureBonus, { x: zone.x, y: zone.y - 28 }, true);
+  recomputeResourceRates();
+  updateZoneAvailability();
+  state.territoryDirty = true;
+  soundEngine.playCaptureComplete();
+  spawnParticles(zone.x, zone.y, "#facc15", 22);
+  spawnParticles(zone.x, zone.y, KINGDOM_COLOR_LIGHT, 16);
+  updateHUD();
+  renderInspector();
+}
+
+function collectZoneHarvest(zone) {
+  if (!zone || zone.ownership !== "player" || !zone.harvestReady) return false;
+  zone.harvestReady = false;
+  zone.harvestTimer = 0;
+  const bonus = {};
+  RESOURCE_KEYS.forEach((k) => {
+    if (zone.yield[k]) bonus[k] = zone.yield[k] * 4;
+  });
+  addResources(bonus, { x: zone.x, y: zone.y - 24 }, true);
+  soundEngine.playCollect();
+  spawnParticles(zone.x, zone.y - 16, RESOURCE_META[zone.type].color, 12);
+  renderInspector();
+  return true;
+}
+
+function collectCastleTax() {
+  if (!state.castleTaxReady) return false;
+  const lvl = getCurrentLevel();
+  const owned = state.zones.filter((z) => z.ownership === "player").length;
+  const tax = { gold: 15 + owned * 4, food: 10 + owned * 2 };
+  state.castleTaxReady = false;
+  state.castleTaxTimer = 0;
+  addResources(tax, { x: lvl.castle.x, y: lvl.castle.y - 44 }, true);
+  soundEngine.playCollect();
+  spawnParticles(lvl.castle.x, lvl.castle.y - 20, "#facc15", 16);
+  renderInspector();
+  return true;
+}
+
+function selectEntity(id) {
+  state.selectedId = id;
+  renderInspector();
+}
+
+function renderInspector() {
+  if (state.screen !== "playing" || !state.selectedId) {
+    dom.inspector.classList.add("hidden");
+    return;
+  }
+  const lvl = getCurrentLevel();
+  dom.inspector.classList.remove("hidden");
+
+  if (state.selectedId === "castle") {
+    const ownedCount = state.zones.filter((z) => z.ownership === "player").length;
+    dom.inspectorIcon.textContent = "🏰";
+    dom.inspectorName.textContent = lvl.castle.name;
+    dom.inspectorStatus.textContent = "Capital";
+    dom.inspectorStatus.className = "status-chip owned";
+    dom.inspectorSubtitle.textContent = `Royal Kingdom • ${ownedCount} / ${state.zones.length} Zones Owned`;
+    dom.inspectorCosts.innerHTML = `<span class="cost-chip ok">Base: +2🌲 +1🪨 +2🌾 +1🪙</span>`;
+    dom.inspectorAction.disabled = !state.castleTaxReady;
+    dom.inspectorAction.textContent = state.castleTaxReady ? "Collect Tax" : "Tax Ready Soon";
+    return;
+  }
+
+  const z = state.zones.find((item) => item.id === state.selectedId);
+  if (!z) {
+    dom.inspector.classList.add("hidden");
+    return;
+  }
+
+  const meta = RESOURCE_META[z.type];
+  const yieldTxt = RESOURCE_KEYS.filter((k) => z.yield[k]).map((k) => `+${z.yield[k]} ${RESOURCE_META[k].label}`).join(", ");
+  dom.inspectorIcon.textContent = meta.icon;
+  dom.inspectorName.textContent = z.name;
+  dom.inspectorSubtitle.textContent = `${meta.site} • ${yieldTxt} / tick`;
+
+  if (z.ownership === "player") {
+    dom.inspectorStatus.textContent = "Owned";
+    dom.inspectorStatus.className = "status-chip owned";
+    dom.inspectorCosts.innerHTML = `<span class="cost-chip ok">${meta.icon} Harvest: ${RESOURCE_KEYS.filter((k) => z.yield[k]).map((k) => `+${z.yield[k] * 4} ${RESOURCE_META[k].label}`).join(" ")}</span>`;
+    dom.inspectorAction.disabled = !z.harvestReady;
+    dom.inspectorAction.textContent = z.harvestReady ? "Collect Bonus" : "Producing...";
+  } else if (z.captureStatus === "capturing") {
+    dom.inspectorStatus.textContent = "Capturing";
+    dom.inspectorStatus.className = "status-chip capturing";
+    dom.inspectorCosts.innerHTML = `<span class="cost-chip ok">Claiming territory... ${Math.round(z.captureProgress * 100)}%</span>`;
+    dom.inspectorAction.disabled = true;
+    dom.inspectorAction.textContent = "Capturing...";
+  } else if (z.captureStatus === "available") {
+    dom.inspectorStatus.textContent = "Available";
+    dom.inspectorStatus.className = "status-chip available";
+    dom.inspectorCosts.innerHTML = RESOURCE_KEYS.filter((k) => z.cost[k] > 0)
+      .map((k) => {
+        const ok = state.resources[k] >= z.cost[k];
+        return `<span class="cost-chip ${ok ? "ok" : "short"}">${RESOURCE_META[k].icon} ${z.cost[k]}</span>`;
+      })
+      .join("");
+    const affordable = canAfford(z.cost);
+    dom.inspectorAction.disabled = !affordable;
+    dom.inspectorAction.textContent = affordable ? "Capture Zone" : "Need Resources";
+  } else {
+    dom.inspectorStatus.textContent = "Locked";
+    dom.inspectorStatus.className = "status-chip locked";
+    dom.inspectorCosts.innerHTML = RESOURCE_KEYS.filter((k) => z.cost[k] > 0)
+      .map((k) => `<span class="cost-chip">${RESOURCE_META[k].icon} ${z.cost[k]}</span>`)
+      .join("");
+    dom.inspectorAction.disabled = true;
+    dom.inspectorAction.textContent = "Expand Closer First";
+  }
+}
+
+function screenToWorld(clientX, clientY) {
+  const rect = dom.canvas.getBoundingClientRect();
+  const sx = clientX - rect.left;
+  const sy = clientY - rect.top;
+  return {
+    x: (sx - state.viewport.offsetX) / state.viewport.scale,
+    y: (sy - state.viewport.offsetY) / state.viewport.scale,
+  };
+}
+
+function findEntityAt(wx, wy) {
+  const lvl = getCurrentLevel();
+  if (Math.hypot(wx - lvl.castle.x, wy - lvl.castle.y) <= 52) {
+    return { kind: "castle", id: "castle", x: lvl.castle.x, y: lvl.castle.y };
+  }
+  for (let i = state.zones.length - 1; i >= 0; i--) {
+    const z = state.zones[i];
+    if (Math.hypot(wx - z.x, wy - z.y) <= 44) {
+      return { kind: "zone", id: z.id, zone: z };
+    }
+  }
+  return null;
 }
 
 function startGame() {
@@ -1655,6 +1940,35 @@ function bindEvents() {
   });
   document.getElementById("btn-test-sound").addEventListener("click", () => {
     soundEngine.playTestChime();
+  });
+  dom.inspectorClose.addEventListener("click", () => {
+    soundEngine.playClick();
+    selectEntity(null);
+  });
+  dom.inspectorAction.addEventListener("click", () => {
+    if (state.selectedId === "castle") {
+      collectCastleTax();
+    } else {
+      const z = state.zones.find((item) => item.id === state.selectedId);
+      if (!z) return;
+      if (z.ownership === "player") collectZoneHarvest(z);
+      else startZoneCapture(z);
+    }
+  });
+  dom.canvas.addEventListener("click", (e) => {
+    if (state.screen !== "playing") return;
+    const pt = screenToWorld(e.clientX, e.clientY);
+    const hit = findEntityAt(pt.x, pt.y);
+    if (!hit) {
+      selectEntity(null);
+      return;
+    }
+    soundEngine.playClick();
+    if (hit.kind === "castle") {
+      selectEntity("castle");
+    } else {
+      selectEntity(hit.id);
+    }
   });
   window.addEventListener("resize", resizeCanvas);
 }
