@@ -400,6 +400,7 @@ const state = {
   rates: { wood: 2, stone: 1, food: 2, gold: 1 },
   incomeTimer: 0,
   totalGathered: 0,
+  score: 0,
   zones: [],
   selectedId: null,
   hoveredId: null,
@@ -1854,6 +1855,7 @@ function initializeLevelState() {
   state.hoveredId = null;
   state.incomeTimer = 0;
   state.totalGathered = 0;
+  state.score = 0;
   state.floatingTexts = [];
   state.particles = [];
   updateZoneAvailability();
@@ -1886,16 +1888,6 @@ function startZoneCapture(zone) {
   return true;
 }
 
-function saveLevelProgress(levelId, stars, clearSeconds) {
-  const prev = state.progress[levelId];
-  const bestStars = Math.max(prev?.stars || 0, stars);
-  const bestTime = prev?.bestTime ? Math.min(prev.bestTime, clearSeconds) : clearSeconds;
-  state.progress[levelId] = { stars: bestStars, bestTime };
-  try {
-    localStorage.setItem(STORAGE_KEY_PROGRESS, JSON.stringify(state.progress));
-  } catch (_) {}
-}
-
 function formatTime(sec) {
   const s = Math.max(0, Math.floor(sec));
   const m = Math.floor(s / 60);
@@ -1909,20 +1901,53 @@ function showVictoryScreen() {
   const targetFast = 55 + lvl.zonesCount * 8;
   const targetMid = targetFast + 45;
   const stars = state.runTime <= targetFast ? 3 : state.runTime <= targetMid ? 2 : 1;
-  saveLevelProgress(lvl.id, stars, state.runTime);
+  const timeBonus = Math.max(0, Math.round((targetMid + 60 - state.runTime) * 4));
+  const finalScore = state.score + timeBonus + stars * 150;
+  state.score = finalScore;
+  const unlockedNext = state.selectedLevelId + 1;
+  const isNewUnlock = unlockedNext < LEVELS.length;
+  saveLevelProgress(lvl.id, stars, state.runTime, finalScore);
 
-  document.getElementById("victory-subtitle").textContent = `All territories in ${lvl.name} now fly your royal banner.`;
+  const ownedCount = state.zones.filter((z) => z.ownership === "player").length;
+  document.getElementById("victory-title").textContent = lvl.id === LEVELS.length - 1 ? "Grand Sovereign!" : "Kingdom United!";
+  document.getElementById("victory-subtitle").textContent = `All required objectives in ${lvl.name} are complete.`;
   document.getElementById("victory-stars").textContent = `${"★".repeat(stars)}${"☆".repeat(3 - stars)}`;
   document.getElementById("stat-time").textContent = formatTime(state.runTime);
-  document.getElementById("stat-zones").textContent = `${state.zones.length} / ${state.zones.length}`;
+  document.getElementById("stat-zones").textContent = `${ownedCount} / ${state.zones.length}`;
+  document.getElementById("stat-score").textContent = finalScore.toLocaleString();
   document.getElementById("stat-gathered").textContent = Math.floor(state.totalGathered).toLocaleString();
 
+  const unlockBadge = document.getElementById("victory-unlock-badge");
+  if (unlockBadge) {
+    unlockBadge.textContent = isNewUnlock ? `🔓 Level ${unlockedNext + 1}: ${LEVELS[unlockedNext].name} Unlocked!` : "🏆 All 4 Kingdoms Conquered!";
+    unlockBadge.classList.remove("hidden");
+  }
+
   const nextBtn = document.getElementById("btn-victory-next");
-  nextBtn.style.display = state.selectedLevelId < LEVELS.length - 1 ? "inline-flex" : "none";
+  nextBtn.style.display = isNewUnlock ? "inline-flex" : "none";
 
   dom.inspector.classList.add("hidden");
+  spawnParticles(WORLD_WIDTH * 0.5, WORLD_HEIGHT * 0.35, "#facc15", 28);
+  spawnParticles(WORLD_WIDTH * 0.35, WORLD_HEIGHT * 0.42, "#60a5fa", 22);
+  spawnParticles(WORLD_WIDTH * 0.65, WORLD_HEIGHT * 0.42, "#4ade80", 22);
   openModal("modal-victory");
   soundEngine.playCaptureComplete();
+}
+
+function saveLevelProgress(levelId, stars, clearSeconds, score = 0) {
+  const prev = state.progress[levelId];
+  const bestStars = Math.max(prev?.stars || 0, stars);
+  const bestTime = prev?.bestTime ? Math.min(prev.bestTime, clearSeconds) : clearSeconds;
+  const bestScore = Math.max(prev?.bestScore || 0, score);
+  state.progress[levelId] = { stars: bestStars, bestTime, bestScore };
+  try {
+    localStorage.setItem(STORAGE_KEY_PROGRESS, JSON.stringify(state.progress));
+  } catch (_) {}
+}
+
+function checkVictoryConditions() {
+  const allOwned = state.zones.every((z) => z.ownership === "player");
+  return allOwned;
 }
 
 function completeZoneCapture(zone) {
@@ -1935,6 +1960,7 @@ function completeZoneCapture(zone) {
   zone.harvestReady = true;
 
   addResources(zone.captureBonus, { x: zone.x, y: zone.y - 28 }, true);
+  state.score += 120 + (zone.type === "gold" ? 80 : 0);
   recomputeResourceRates();
   updateZoneAvailability();
   state.territoryDirty = true;
@@ -1975,11 +2001,11 @@ function completeZoneCapture(zone) {
   renderInspector();
   notifyTutorialAction("capture");
 
-  const allOwned = state.zones.every((z) => z.ownership === "player");
-  if (allOwned) {
+  const allMet = checkVictoryConditions();
+  if (allMet) {
     finishTutorial(false);
     setTimeout(() => {
-      if (state.screen === "playing" && state.zones.every((z) => z.ownership === "player")) {
+      if (state.screen === "playing" && checkVictoryConditions()) {
         showVictoryScreen();
       }
     }, 650);
@@ -1995,6 +2021,7 @@ function collectZoneHarvest(zone) {
     if (zone.yield[k]) bonus[k] = zone.yield[k] * 4;
   });
   addResources(bonus, { x: zone.x, y: zone.y - 24 }, true);
+  state.score += 25;
   soundEngine.playCollect();
   spawnParticles(zone.x, zone.y - 16, RESOURCE_META[zone.type].color, 12);
   renderInspector();
@@ -2010,6 +2037,7 @@ function collectCastleTax() {
   state.castleTaxReady = false;
   state.castleTaxTimer = 0;
   addResources(tax, { x: lvl.castle.x, y: lvl.castle.y - 44 }, true);
+  state.score += 20;
   soundEngine.playCollect();
   spawnParticles(lvl.castle.x, lvl.castle.y - 20, "#facc15", 16);
   renderInspector();
