@@ -125,11 +125,16 @@ const LEVELS = [
     id: 1,
     name: "Twin Rivers",
     difficulty: "Intermediate",
-    zonesCount: 10,
-    description: "Two rushing rivers divide fortified bridges, stone quarries, and lucrative gold veins.",
+    zonesCount: 11,
+    timeLimit: 240,
+    description: "Two rushing rivers guarded by patrolling sentinels, extra quarries, and lucrative gold veins.",
     swatch: "linear-gradient(135deg, #2d6a4f 0%, #3b8ec2 45%, #6b7280 100%)",
     castle: { x: 640, y: 365, name: "Riverwatch Citadel", radius: 128 },
-    startingResources: { wood: 85, stone: 60, food: 70, gold: 75 },
+    startingResources: { wood: 78, stone: 54, food: 68, gold: 70 },
+    blockers: [
+      { id: "b1", label: "River Raider", points: [[385, 165], [385, 555]], speed: 0.22, radius: 26, phase: 0.0 },
+      { id: "b2", label: "East Sentinel", points: [[895, 555], [895, 165]], speed: 0.2, radius: 26, phase: 0.5 },
+    ],
     theme: { grassA: "#6aa85c", grassB: "#57924b", grassLight: "#7cb96b", shore: "#ded0a3" },
     rivers: [
       {
@@ -191,6 +196,7 @@ const LEVELS = [
       { id: "t8", name: "Eastbank Quarry", x: 1065, y: 335, type: "stone", radius: 112, cost: { wood: 50, stone: 30, food: 35, gold: 45 }, yield: { stone: 4 }, captureBonus: { stone: 38, gold: 16 }, adjacentTo: ["t2", "t4", "t9", "t10"] },
       { id: "t9", name: "Sunspire Mine", x: 1085, y: 165, type: "gold", radius: 116, cost: { wood: 75, stone: 60, food: 50, gold: 60 }, yield: { gold: 5 }, captureBonus: { gold: 70, wood: 20 }, adjacentTo: ["t2", "t8"] },
       { id: "t10", name: "Redwood Grove", x: 1055, y: 545, type: "wood", radius: 112, cost: { wood: 55, stone: 45, food: 40, gold: 45 }, yield: { wood: 5 }, captureBonus: { wood: 45, gold: 20 }, adjacentTo: ["t4", "t8"] },
+      { id: "t11", name: "Crosswind Farm", x: 640, y: 125, type: "food", radius: 106, cost: { wood: 32, stone: 20, food: 16, gold: 26 }, yield: { food: 4 }, captureBonus: { food: 34, wood: 14 }, adjacentTo: ["t1", "t2"] },
     ],
   },
   {
@@ -407,6 +413,8 @@ const state = {
   castleTaxTimer: 0,
   castleTaxReady: false,
   runTime: 0,
+  remainingTime: null,
+  blockers: [],
   expansionWaves: [],
   clickRipples: [],
   shakeTime: 0,
@@ -1849,6 +1857,15 @@ function initializeLevelState() {
   state.castleTaxTimer = 0;
   state.castleTaxReady = false;
   state.runTime = 0;
+  state.remainingTime = lvl.timeLimit || null;
+  state.blockers = (lvl.blockers || []).map((b) => ({
+    ...b,
+    x: b.points[0][0],
+    y: b.points[0][1],
+    t: b.phase || 0,
+    dir: 1,
+    collidingZoneIds: [],
+  }));
   state.expansionWaves = [];
   state.clickRipples = [];
   state.shakeTime = 0;
