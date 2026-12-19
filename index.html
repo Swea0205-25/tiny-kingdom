@@ -55,6 +55,10 @@
       </div>
 
       <div class="hud-group hud-actions">
+        <button id="btn-collect-all" class="collect-all-btn hidden" type="button" title="Collect All Ready Resources">
+          <span>✨ Collect</span>
+          <span id="collect-all-count" class="collect-badge">0</span>
+        </button>
         <button id="btn-hud-sound" class="icon-btn" type="button" title="Sound Settings" aria-label="Sound Settings">🔊</button>
         <button id="btn-hud-help" class="icon-btn" type="button" title="Instructions" aria-label="Instructions">?</button>
         <button id="btn-hud-menu" class="icon-btn" type="button" title="Main Menu" aria-label="Main Menu">☰</button>
@@ -64,6 +68,9 @@
     <!-- Main Game Canvas Stage -->
     <main id="stage" class="stage">
       <canvas id="gameCanvas" aria-label="Tiny Kingdom Strategy Map"></canvas>
+
+      <!-- Floating Hover Tooltip -->
+      <div id="map-tooltip" class="map-tooltip hidden" role="tooltip"></div>
 
       <!-- Selected Zone / Castle Inspector Card -->
       <aside id="inspector" class="inspector hidden" aria-live="polite">

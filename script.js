@@ -366,10 +366,12 @@ const state = {
   totalGathered: 0,
   zones: [],
   selectedId: null,
+  hoveredId: null,
   castleTaxTimer: 0,
   castleTaxReady: false,
   runTime: 0,
   expansionWaves: [],
+  clickRipples: [],
   floatingTexts: [],
   particles: [],
   terrainCanvas: null,
@@ -415,6 +417,9 @@ const dom = {
   inspectorCosts: document.getElementById("inspector-costs"),
   inspectorAction: document.getElementById("btn-inspector-action"),
   inspectorClose: document.getElementById("btn-inspector-close"),
+  collectAllBtn: document.getElementById("btn-collect-all"),
+  collectAllCount: document.getElementById("collect-all-count"),
+  mapTooltip: document.getElementById("map-tooltip"),
   toggleMasterSound: document.getElementById("toggle-master-sound"),
   toggleAmbient: document.getElementById("toggle-ambient"),
   sliderSfx: document.getElementById("slider-sfx"),
@@ -1046,8 +1051,42 @@ function renderMap(t, dt) {
   // Starting castle
   drawCastle(ctx, level.castle.x, level.castle.y, t);
 
+  // Selection / hover halo on castle
+  if (state.selectedId === "castle" || state.hoveredId === "castle") {
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(level.castle.x, level.castle.y + 4, 54, 0, Math.PI * 2);
+    ctx.strokeStyle = state.selectedId === "castle" ? "#ffffff" : "rgba(255, 255, 255, 0.7)";
+    ctx.lineWidth = state.selectedId === "castle" ? 3 : 2;
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Royal Tax collectible bubble above castle
+  if (state.castleTaxReady && state.screen === "playing") {
+    const bob = Math.sin(t * 4.2) * 4;
+    const tx = level.castle.x - 36;
+    const ty = level.castle.y - 46 + bob;
+    ctx.save();
+    ctx.fillStyle = "rgba(255, 251, 235, 0.96)";
+    ctx.strokeStyle = "#f59e0b";
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.arc(tx, ty, 15, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.font = "15px 'Segoe UI Emoji', 'Apple Color Emoji', sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("🪙", tx, ty + 1);
+    ctx.restore();
+  }
+
   // Castle kingdom nameplate ribbon
   drawCastleNameplate(ctx, level.castle.x, level.castle.y + 42, level.castle.name);
+
+  // Subtle click ripple feedback
+  updateAndDrawClickRipples(ctx, dt);
 
   // Soft drifting cloud shadows
   state.clouds.forEach((cl) => {
@@ -1112,6 +1151,26 @@ function spawnParticles(x, y, color = "#facc15", count = 12) {
       life: 0.55 + Math.random() * 0.25,
       maxLife: 0.8,
     });
+  }
+}
+
+function updateAndDrawClickRipples(c, dt) {
+  for (let i = state.clickRipples.length - 1; i >= 0; i--) {
+    const r = state.clickRipples[i];
+    r.life -= dt;
+    if (r.life <= 0) {
+      state.clickRipples.splice(i, 1);
+      continue;
+    }
+    const p = 1 - r.life / r.maxLife;
+    c.save();
+    c.globalAlpha = (1 - p) * 0.72;
+    c.strokeStyle = r.color;
+    c.lineWidth = 2.2 * (1 - p) + 0.5;
+    c.beginPath();
+    c.arc(r.x, r.y, 8 + p * 30, 0, Math.PI * 2);
+    c.stroke();
+    c.restore();
   }
 }
 
@@ -1263,6 +1322,7 @@ function updateResourceSimulation(dt) {
     if (state.castleTaxTimer >= 8) {
       state.castleTaxTimer = 0;
       state.castleTaxReady = true;
+      updateHUD();
       if (state.selectedId === "castle") renderInspector();
     }
   }
@@ -1279,6 +1339,7 @@ function updateResourceSimulation(dt) {
       if (z.harvestTimer >= 9.5) {
         z.harvestTimer = 0;
         z.harvestReady = true;
+        updateHUD();
         if (state.selectedId === z.id) renderInspector();
       }
     }
@@ -1328,6 +1389,12 @@ function updateHUD() {
   dom.levelName.textContent = lvl.name;
   dom.territoryLabel.textContent = `${ownedCount} / ${total} Zones`;
   dom.territoryFill.style.width = `${Math.max(4, (ownedCount / total) * 100)}%`;
+
+  if (dom.collectAllBtn && dom.collectAllCount) {
+    const readyCount = state.zones.filter((z) => z.ownership === "player" && z.harvestReady).length + (state.castleTaxReady ? 1 : 0);
+    dom.collectAllCount.textContent = readyCount;
+    dom.collectAllBtn.classList.toggle("hidden", readyCount === 0 || state.screen !== "playing");
+  }
 }
 
 function openModal(id) {
@@ -1425,20 +1492,23 @@ function drawResourceZone(c, z, t) {
   const capturing = z.captureStatus === "capturing";
   const affordable = available && canAfford(z.cost);
   const selected = state.selectedId === z.id;
+  const hovered = state.hoveredId === z.id;
 
   c.save();
-  if (selected) {
+  if (selected || hovered) {
     c.save();
     c.beginPath();
-    c.arc(z.x, z.y + 4, 49 + Math.sin(t * 5) * 2, 0, Math.PI * 2);
-    c.strokeStyle = "#ffffff";
-    c.lineWidth = 3;
+    c.arc(z.x, z.y + 4, (selected ? 49 : 46) + Math.sin(t * 5) * (selected ? 2 : 0.8), 0, Math.PI * 2);
+    c.strokeStyle = selected ? "#ffffff" : "rgba(255, 255, 255, 0.75)";
+    c.lineWidth = selected ? 3 : 2;
     c.stroke();
-    c.beginPath();
-    c.arc(z.x, z.y + 4, 52 + Math.sin(t * 5) * 2, 0, Math.PI * 2);
-    c.strokeStyle = owned ? KINGDOM_COLOR_LIGHT : "#facc15";
-    c.lineWidth = 2;
-    c.stroke();
+    if (selected) {
+      c.beginPath();
+      c.arc(z.x, z.y + 4, 52 + Math.sin(t * 5) * 2, 0, Math.PI * 2);
+      c.strokeStyle = owned ? KINGDOM_COLOR_LIGHT : "#facc15";
+      c.lineWidth = 2;
+      c.stroke();
+    }
     c.restore();
   }
 
@@ -1868,6 +1938,55 @@ function collectCastleTax() {
   return true;
 }
 
+function collectAllReady() {
+  let collected = 0;
+  if (state.castleTaxReady && collectCastleTax()) collected += 1;
+  state.zones.forEach((z) => {
+    if (z.ownership === "player" && z.harvestReady && collectZoneHarvest(z)) collected += 1;
+  });
+  updateHUD();
+  return collected;
+}
+
+function updateHoverTooltip(clientX, clientY, hit) {
+  if (!dom.mapTooltip) return;
+  if (state.screen !== "playing" || !hit) {
+    dom.mapTooltip.classList.add("hidden");
+    return;
+  }
+  const stageRect = dom.stage.getBoundingClientRect();
+  const lx = clientX - stageRect.left;
+  const ly = clientY - stageRect.top;
+
+  let title = "";
+  let hint = "";
+  if (hit.kind === "castle") {
+    title = `🏰 ${getCurrentLevel().castle.name}`;
+    hint = state.castleTaxReady ? "Click to collect Royal Tax" : "Click to view kingdom status";
+  } else {
+    const z = hit.zone;
+    const meta = RESOURCE_META[z.type];
+    title = `${meta.icon} ${z.name}`;
+    if (z.ownership === "player") {
+      hint = z.harvestReady ? "Click to harvest bonus!" : "Owned • Producing resources";
+    } else if (z.captureStatus === "capturing") {
+      hint = `Capturing... ${Math.round(z.captureProgress * 100)}%`;
+    } else if (z.captureStatus === "available") {
+      hint = canAfford(z.cost) ? "Double-click to quick-capture" : "Available • Gather more resources";
+    } else {
+      hint = "Locked • Expand closer first";
+    }
+  }
+  dom.mapTooltip.innerHTML = `<strong>${title}</strong><span>${hint}</span>`;
+  dom.mapTooltip.style.left = `${Math.max(76, Math.min(stageRect.width - 76, lx))}px`;
+  dom.mapTooltip.style.top = `${Math.max(52, ly)}px`;
+  dom.mapTooltip.classList.remove("hidden");
+}
+
+function spawnClickRipple(x, y, color = "rgba(255,255,255,0.75)") {
+  state.clickRipples.push({ x, y, life: 0.42, maxLife: 0.42, color });
+}
+
 function selectEntity(id) {
   state.selectedId = id;
   renderInspector();
@@ -2086,19 +2205,68 @@ function bindEvents() {
       else startZoneCapture(z);
     }
   });
+  dom.collectAllBtn.addEventListener("click", () => {
+    collectAllReady();
+  });
+  dom.canvas.addEventListener("mousemove", (e) => {
+    if (state.screen !== "playing") {
+      dom.canvas.style.cursor = "default";
+      state.hoveredId = null;
+      dom.mapTooltip.classList.add("hidden");
+      return;
+    }
+    const pt = screenToWorld(e.clientX, e.clientY);
+    const hit = findEntityAt(pt.x, pt.y);
+    state.hoveredId = hit ? hit.id : null;
+    dom.canvas.style.cursor = hit ? "pointer" : "default";
+    updateHoverTooltip(e.clientX, e.clientY, hit);
+  });
+  dom.canvas.addEventListener("mouseleave", () => {
+    state.hoveredId = null;
+    dom.canvas.style.cursor = "default";
+    dom.mapTooltip.classList.add("hidden");
+  });
   dom.canvas.addEventListener("click", (e) => {
     if (state.screen !== "playing") return;
     const pt = screenToWorld(e.clientX, e.clientY);
     const hit = findEntityAt(pt.x, pt.y);
     if (!hit) {
+      spawnClickRipple(pt.x, pt.y, "rgba(255, 255, 255, 0.7)");
       selectEntity(null);
       return;
     }
-    soundEngine.playClick();
+    spawnClickRipple(hit.kind === "castle" ? hit.x : hit.zone.x, hit.kind === "castle" ? hit.y : hit.zone.y, "#fde047");
     if (hit.kind === "castle") {
+      if (state.castleTaxReady) collectCastleTax();
+      else soundEngine.playClick();
       selectEntity("castle");
     } else {
-      selectEntity(hit.id);
+      const z = hit.zone;
+      if (z.ownership === "player" && z.harvestReady) collectZoneHarvest(z);
+      else soundEngine.playClick();
+      selectEntity(z.id);
+    }
+  });
+  dom.canvas.addEventListener("dblclick", (e) => {
+    if (state.screen !== "playing") return;
+    const pt = screenToWorld(e.clientX, e.clientY);
+    const hit = findEntityAt(pt.x, pt.y);
+    if (hit && hit.kind === "zone" && hit.zone.captureStatus === "available" && canAfford(hit.zone.cost)) {
+      selectEntity(hit.zone.id);
+      startZoneCapture(hit.zone);
+    }
+  });
+  dom.canvas.addEventListener("contextmenu", (e) => {
+    e.preventDefault();
+    if (state.screen !== "playing") return;
+    const pt = screenToWorld(e.clientX, e.clientY);
+    const hit = findEntityAt(pt.x, pt.y);
+    if (hit && hit.kind === "castle" && state.castleTaxReady) {
+      collectCastleTax();
+    } else if (hit && hit.kind === "zone" && hit.zone.ownership === "player" && hit.zone.harvestReady) {
+      collectZoneHarvest(hit.zone);
+    } else {
+      selectEntity(null);
     }
   });
   window.addEventListener("resize", resizeCanvas);
