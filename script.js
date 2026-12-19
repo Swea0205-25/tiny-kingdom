@@ -368,6 +368,8 @@ const state = {
   selectedId: null,
   castleTaxTimer: 0,
   castleTaxReady: false,
+  runTime: 0,
+  expansionWaves: [],
   floatingTexts: [],
   particles: [],
   terrainCanvas: null,
@@ -1012,6 +1014,8 @@ function renderMap(t, dt) {
     ctx.roundRect(22, 16, WORLD_WIDTH - 44, WORLD_HEIGHT - 32, 30);
     ctx.clip();
     ctx.drawImage(state.territoryCanvas, 0, 0);
+    // Animated boundary expansion shockwaves
+    updateAndDrawExpansionWaves(ctx, dt);
     ctx.restore();
   }
 
@@ -1108,6 +1112,33 @@ function spawnParticles(x, y, color = "#facc15", count = 12) {
       life: 0.55 + Math.random() * 0.25,
       maxLife: 0.8,
     });
+  }
+}
+
+function updateAndDrawExpansionWaves(c, dt) {
+  for (let i = state.expansionWaves.length - 1; i >= 0; i--) {
+    const w = state.expansionWaves[i];
+    w.life -= dt;
+    if (w.life <= 0) {
+      state.expansionWaves.splice(i, 1);
+      continue;
+    }
+    const p = 1 - w.life / w.maxLife;
+    const radius = w.startR + (w.endR - w.startR) * (1 - Math.pow(1 - p, 3));
+    c.save();
+    c.globalAlpha = (1 - p) * 0.78;
+    c.strokeStyle = w.color;
+    c.lineWidth = Math.max(1.5, 6 * (1 - p));
+    c.beginPath();
+    c.arc(w.x, w.y, radius, 0, Math.PI * 2);
+    c.stroke();
+
+    c.globalAlpha = (1 - p) * 0.16;
+    c.fillStyle = KINGDOM_COLOR_LIGHT;
+    c.beginPath();
+    c.arc(w.x, w.y, radius, 0, Math.PI * 2);
+    c.fill();
+    c.restore();
   }
 }
 
@@ -1218,6 +1249,7 @@ function spendResources(cost) {
 
 function updateResourceSimulation(dt) {
   if (state.screen !== "playing") return;
+  state.runTime += dt;
   state.incomeTimer += dt;
   if (state.incomeTimer >= 2.2) {
     state.incomeTimer -= 2.2;
@@ -1675,6 +1707,8 @@ function initializeLevelState() {
   state.selectedId = null;
   state.castleTaxTimer = 0;
   state.castleTaxReady = false;
+  state.runTime = 0;
+  state.expansionWaves = [];
   state.incomeTimer = 0;
   state.totalGathered = 0;
   state.floatingTexts = [];
@@ -1709,7 +1743,48 @@ function startZoneCapture(zone) {
   return true;
 }
 
+function saveLevelProgress(levelId, stars, clearSeconds) {
+  const prev = state.progress[levelId];
+  const bestStars = Math.max(prev?.stars || 0, stars);
+  const bestTime = prev?.bestTime ? Math.min(prev.bestTime, clearSeconds) : clearSeconds;
+  state.progress[levelId] = { stars: bestStars, bestTime };
+  try {
+    localStorage.setItem(STORAGE_KEY_PROGRESS, JSON.stringify(state.progress));
+  } catch (_) {}
+}
+
+function formatTime(sec) {
+  const s = Math.max(0, Math.floor(sec));
+  const m = Math.floor(s / 60);
+  const r = s % 60;
+  return `${m}:${r.toString().padStart(2, "0")}`;
+}
+
+function showVictoryScreen() {
+  state.screen = "victory";
+  const lvl = getCurrentLevel();
+  const targetFast = 55 + lvl.zonesCount * 8;
+  const targetMid = targetFast + 45;
+  const stars = state.runTime <= targetFast ? 3 : state.runTime <= targetMid ? 2 : 1;
+  saveLevelProgress(lvl.id, stars, state.runTime);
+
+  document.getElementById("victory-subtitle").textContent = `All territories in ${lvl.name} now fly your royal banner.`;
+  document.getElementById("victory-stars").textContent = `${"★".repeat(stars)}${"☆".repeat(3 - stars)}`;
+  document.getElementById("stat-time").textContent = formatTime(state.runTime);
+  document.getElementById("stat-zones").textContent = `${state.zones.length} / ${state.zones.length}`;
+  document.getElementById("stat-gathered").textContent = Math.floor(state.totalGathered).toLocaleString();
+
+  const nextBtn = document.getElementById("btn-victory-next");
+  nextBtn.style.display = state.selectedLevelId < LEVELS.length - 1 ? "inline-flex" : "none";
+
+  dom.inspector.classList.add("hidden");
+  openModal("modal-victory");
+  soundEngine.playCaptureComplete();
+}
+
 function completeZoneCapture(zone) {
+  const prevLocked = new Set(state.zones.filter((z) => z.captureStatus === "locked").map((z) => z.id));
+
   zone.ownership = "player";
   zone.captureStatus = "owned";
   zone.captureProgress = 1;
@@ -1720,11 +1795,48 @@ function completeZoneCapture(zone) {
   recomputeResourceRates();
   updateZoneAvailability();
   state.territoryDirty = true;
+
+  // Expansion shockwave & border merge feedback
+  state.expansionWaves.push({
+    x: zone.x,
+    y: zone.y,
+    startR: 28,
+    endR: (zone.radius || 112) + 46,
+    life: 0.95,
+    maxLife: 0.95,
+    color: KINGDOM_COLOR_LIGHT,
+  });
+  state.expansionWaves.push({
+    x: zone.x,
+    y: zone.y,
+    startR: 18,
+    endR: (zone.radius || 112) + 18,
+    life: 0.68,
+    maxLife: 0.68,
+    color: "#facc15",
+  });
+
+  // Notify newly unlocked adjacent zones
+  state.zones.forEach((other) => {
+    if (prevLocked.has(other.id) && other.captureStatus === "available") {
+      spawnFloatingText(other.x, other.y - 46, "UNLOCKED", "#fde047", 11);
+    }
+  });
+
   soundEngine.playCaptureComplete();
   spawnParticles(zone.x, zone.y, "#facc15", 22);
   spawnParticles(zone.x, zone.y, KINGDOM_COLOR_LIGHT, 16);
   updateHUD();
   renderInspector();
+
+  const allOwned = state.zones.every((z) => z.ownership === "player");
+  if (allOwned) {
+    setTimeout(() => {
+      if (state.screen === "playing" && state.zones.every((z) => z.ownership === "player")) {
+        showVictoryScreen();
+      }
+    }, 650);
+  }
 }
 
 function collectZoneHarvest(zone) {
@@ -1944,6 +2056,25 @@ function bindEvents() {
   dom.inspectorClose.addEventListener("click", () => {
     soundEngine.playClick();
     selectEntity(null);
+  });
+  document.getElementById("btn-victory-next").addEventListener("click", () => {
+    soundEngine.playClick();
+    closeModal("modal-victory");
+    if (state.selectedLevelId < LEVELS.length - 1) {
+      state.selectedLevelId += 1;
+      dom.menuSelectedLevel.textContent = getCurrentLevel().name;
+    }
+    startGame();
+  });
+  document.getElementById("btn-victory-replay").addEventListener("click", () => {
+    soundEngine.playClick();
+    closeModal("modal-victory");
+    startGame();
+  });
+  document.getElementById("btn-victory-menu").addEventListener("click", () => {
+    soundEngine.playClick();
+    closeModal("modal-victory");
+    returnToMenu();
   });
   dom.inspectorAction.addEventListener("click", () => {
     if (state.selectedId === "castle") {
