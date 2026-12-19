@@ -9,6 +9,14 @@ const WORLD_HEIGHT = 720;
 const STORAGE_KEY_SETTINGS = "tinyKingdom_g0076_settings";
 const STORAGE_KEY_PROGRESS = "tinyKingdom_g0076_progress";
 
+const RESOURCE_KEYS = ["wood", "stone", "food", "gold"];
+const RESOURCE_META = {
+  wood: { label: "Wood", icon: "🌲", color: "#4ade80", site: "Lumber Mill" },
+  stone: { label: "Stone", icon: "🪨", color: "#cbd5e1", site: "Stone Quarry" },
+  food: { label: "Food", icon: "🌾", color: "#facc15", site: "Wheat Farm" },
+  gold: { label: "Gold", icon: "🪙", color: "#fbbf24", site: "Gold Mine" },
+};
+
 const KINGDOM_COLOR = "#2563eb";
 const KINGDOM_COLOR_LIGHT = "#60a5fa";
 const KINGDOM_FILL = "rgba(37, 99, 235, 0.17)";
@@ -331,6 +339,11 @@ const state = {
   elapsed: 0,
   progress: {},
   resources: { wood: 0, stone: 0, food: 0, gold: 0 },
+  rates: { wood: 2, stone: 1, food: 2, gold: 1 },
+  incomeTimer: 0,
+  totalGathered: 0,
+  floatingTexts: [],
+  particles: [],
   terrainCanvas: null,
   terrainLevelId: -1,
   territoryCanvas: null,
@@ -359,6 +372,10 @@ const dom = {
   resStone: document.getElementById("res-stone"),
   resFood: document.getElementById("res-food"),
   resGold: document.getElementById("res-gold"),
+  rateWood: document.getElementById("rate-wood"),
+  rateStone: document.getElementById("rate-stone"),
+  rateFood: document.getElementById("rate-food"),
+  rateGold: document.getElementById("rate-gold"),
   levelName: document.getElementById("hud-level-name"),
   territoryFill: document.getElementById("territory-fill"),
   territoryLabel: document.getElementById("territory-label"),
@@ -1015,8 +1032,134 @@ function renderMap(t, dt) {
     ctx.stroke();
   });
 
+  // Update & render particles
+  updateAndDrawParticles(ctx, dt);
+
+  // Update & render floating resource popups
+  updateAndDrawFloatingTexts(ctx, dt);
+
   ctx.restore();
   ctx.restore();
+}
+
+function flashResourcePill(key, isGain = true) {
+  const pill = document.querySelector(`.resource-pill[data-resource="${key}"]`);
+  if (!pill) return;
+  const cls = isGain ? "flash-gain" : "flash-spend";
+  pill.classList.remove("flash-gain", "flash-spend");
+  void pill.offsetWidth;
+  pill.classList.add(cls);
+  clearTimeout(pill._flashTimer);
+  pill._flashTimer = setTimeout(() => pill.classList.remove(cls), 340);
+}
+
+function spawnFloatingText(x, y, text, color = "#fef08a", size = 15) {
+  state.floatingTexts.push({ x, y, text, color, size, life: 1.25, maxLife: 1.25, vy: -36 });
+}
+
+function spawnParticles(x, y, color = "#facc15", count = 12) {
+  for (let i = 0; i < count; i++) {
+    const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.4;
+    const speed = 35 + Math.random() * 68;
+    state.particles.push({
+      x,
+      y,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed - 18,
+      r: 2.5 + Math.random() * 2.5,
+      color,
+      life: 0.55 + Math.random() * 0.25,
+      maxLife: 0.8,
+    });
+  }
+}
+
+function updateAndDrawParticles(c, dt) {
+  for (let i = state.particles.length - 1; i >= 0; i--) {
+    const p = state.particles[i];
+    p.life -= dt;
+    if (p.life <= 0) {
+      state.particles.splice(i, 1);
+      continue;
+    }
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+    p.vy += 90 * dt;
+    c.save();
+    c.globalAlpha = Math.max(0, p.life / p.maxLife);
+    c.fillStyle = p.color;
+    c.beginPath();
+    c.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+    c.fill();
+    c.restore();
+  }
+}
+
+function updateAndDrawFloatingTexts(c, dt) {
+  for (let i = state.floatingTexts.length - 1; i >= 0; i--) {
+    const ft = state.floatingTexts[i];
+    ft.life -= dt;
+    if (ft.life <= 0) {
+      state.floatingTexts.splice(i, 1);
+      continue;
+    }
+    ft.y += ft.vy * dt;
+    const alpha = Math.min(1, (ft.life / ft.maxLife) * 1.4);
+    c.save();
+    c.globalAlpha = alpha;
+    c.font = `800 ${ft.size}px 'Segoe UI', system-ui, sans-serif`;
+    c.textAlign = "center";
+    c.strokeStyle = "rgba(10, 18, 28, 0.88)";
+    c.lineWidth = 4;
+    c.strokeText(ft.text, ft.x, ft.y);
+    c.fillStyle = ft.color;
+    c.fillText(ft.text, ft.x, ft.y);
+    c.restore();
+  }
+}
+
+function recomputeResourceRates() {
+  state.rates = { wood: 2, stone: 1, food: 2, gold: 1 };
+}
+
+function addResources(delta, showPopupAt = null, flash = true) {
+  let offsetY = 0;
+  RESOURCE_KEYS.forEach((key) => {
+    const amt = Math.round(delta[key] || 0);
+    if (amt === 0) return;
+    state.resources[key] = Math.max(0, state.resources[key] + amt);
+    if (amt > 0) state.totalGathered += amt;
+    if (flash) flashResourcePill(key, amt > 0);
+    if (showPopupAt && amt > 0) {
+      spawnFloatingText(showPopupAt.x, showPopupAt.y - offsetY, `+${amt} ${RESOURCE_META[key].label}`, RESOURCE_META[key].color, 14);
+      offsetY += 18;
+    }
+  });
+  updateHUD();
+}
+
+function canAfford(cost) {
+  return RESOURCE_KEYS.every((k) => state.resources[k] >= (cost[k] || 0));
+}
+
+function spendResources(cost) {
+  RESOURCE_KEYS.forEach((k) => {
+    const amt = cost[k] || 0;
+    if (amt > 0) {
+      state.resources[k] -= amt;
+      flashResourcePill(k, false);
+    }
+  });
+  updateHUD();
+}
+
+function updateResourceSimulation(dt) {
+  if (state.screen !== "playing") return;
+  state.incomeTimer += dt;
+  if (state.incomeTimer >= 2.2) {
+    state.incomeTimer -= 2.2;
+    addResources(state.rates, null, false);
+  }
 }
 
 /* ------------------ UI / Menu Logic ------------------ */
@@ -1048,10 +1191,14 @@ function resizeCanvas() {
 }
 
 function updateHUD() {
-  dom.resWood.textContent = state.resources.wood;
-  dom.resStone.textContent = state.resources.stone;
-  dom.resFood.textContent = state.resources.food;
-  dom.resGold.textContent = state.resources.gold;
+  dom.resWood.textContent = Math.floor(state.resources.wood);
+  dom.resStone.textContent = Math.floor(state.resources.stone);
+  dom.resFood.textContent = Math.floor(state.resources.food);
+  dom.resGold.textContent = Math.floor(state.resources.gold);
+  if (dom.rateWood) dom.rateWood.textContent = `+${state.rates.wood}`;
+  if (dom.rateStone) dom.rateStone.textContent = `+${state.rates.stone}`;
+  if (dom.rateFood) dom.rateFood.textContent = `+${state.rates.food}`;
+  if (dom.rateGold) dom.rateGold.textContent = `+${state.rates.gold}`;
   const lvl = getCurrentLevel();
   dom.levelName.textContent = lvl.name;
   dom.territoryLabel.textContent = `1 / ${lvl.zonesCount} Zones`;
@@ -1232,6 +1379,11 @@ function ensureTerritoryCanvas() {
 function initializeLevelState() {
   const lvl = getCurrentLevel();
   state.resources = { ...lvl.startingResources };
+  state.incomeTimer = 0;
+  state.totalGathered = 0;
+  state.floatingTexts = [];
+  state.particles = [];
+  recomputeResourceRates();
   state.territoryDirty = true;
   ensureTerrainCache();
   ensureTerritoryCanvas();
@@ -1335,6 +1487,7 @@ function gameLoop(timestamp) {
   state.lastTime = timestamp;
   state.elapsed += dt;
 
+  updateResourceSimulation(dt);
   renderMap(state.elapsed, dt);
   requestAnimationFrame(gameLoop);
 }
