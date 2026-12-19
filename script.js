@@ -309,6 +309,11 @@ const LEVELS = [
     shortageInterval: 44,
     startingResources: { wood: 70, stone: 50, food: 60, gold: 62 },
     theme: { grassA: "#638f55", grassB: "#4e7844", grassLight: "#76a664", shore: "#cbbd9c" },
+    objectives: [
+      { id: "l4_relics", label: "Capture Crown Relics (Heart, North, South)", type: "zoneIds", zoneIds: ["c5", "c8", "c10"] },
+      { id: "l4_vault", label: "Claim the Dominion Vault", type: "zoneIds", zoneIds: ["c14"] },
+      { id: "l4_dom", label: "Establish Dominance (11+ zones)", type: "dominance", target: 11 },
+    ],
     blockers: [
       { id: "b4_1", label: "North Warden", points: [[465, 115], [815, 115]], speed: 0.22, radius: 22, phase: 0.1 },
       { id: "b4_2", label: "Bridge Knight", points: [[640, 235], [640, 495]], speed: 0.2, radius: 23, phase: 0.45 },
@@ -2103,6 +2108,20 @@ function drawResourceZone(c, z, t) {
   }
 
   drawLandmarkIcon(c, z.x, z.y, z.type, t);
+
+  // Highlight key objective target zones with a crisp star marker
+  const lvlObjIds = new Set();
+  (getCurrentLevel().objectives || []).forEach((o) => {
+    if (o.type === "zoneIds") o.zoneIds.forEach((id) => lvlObjIds.add(id));
+  });
+  if (lvlObjIds.has(z.id) && !owned) {
+    c.save();
+    c.font = "13px 'Segoe UI Emoji', 'Apple Color Emoji', sans-serif";
+    c.textAlign = "center";
+    c.textBaseline = "middle";
+    c.fillText("⭐", z.x - 28, z.y - 24 + Math.sin(t * 4.5 + z.x) * 2.5);
+    c.restore();
+  }
 
   // Ownership banner flag
   c.save();
