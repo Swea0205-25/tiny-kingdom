@@ -20,6 +20,7 @@ A single-screen 2D strategy game built with **HTML5**, **CSS3**, **JavaScript**,
 - **Starting Kingdom & Territory Expansion**: Smooth organic royal-blue territory boundaries rendered via influence-field contouring that dynamically grow and merge whenever a new zone is captured
 - **Working Resource Economy**: Live **Wood**, **Stone**, **Food**, and **Gold** generation, instant capture bonuses, harvestable resource bubbles, castle Royal Tax collection, and animated HUD feedback
 - **Strategic Capture Mechanics**: Adjacency-based zone availability (`Owned`, `Available`, `Capturing`, `Locked`), color-coded cost indicators, animated radial capture progress ring, shockwave expansion rings, and Victory screen with star ratings saved in `localStorage`
+- **Level 1 Interactive Tutorial**: Guided 4-step walkthrough (*Select a Resource Zone → Collect Resources → Capture a Territory → Expand Your Kingdom*) with pulsing canvas spotlight rings, bouncing target tags, auto-advancing step triggers, skip/back/next controls, and a replay option inside Instructions and the HUD
 
 ## Controls
 
@@ -31,7 +32,7 @@ A single-screen 2D strategy game built with **HTML5**, **CSS3**, **JavaScript**,
 - **`Esc`**: Close open modal or deselect current zone
 - **`M`**: Mute / unmute master sound
 
-## Development Phases (10 Commits)
+## Development Phases (11 Commits)
 
 1. Project scaffold (`index.html`, `style.css`, `script.js`, `README.md`) and base Canvas/HUD layout
 2. Functional main menu with Level Selection, Instructions, and Web Audio Sound Settings
@@ -43,6 +44,7 @@ A single-screen 2D strategy game built with **HTML5**, **CSS3**, **JavaScript**,
 8. Dynamic kingdom expansion, organic boundary merging, shockwaves, and Victory screen
 9. Smooth mouse-click controls, hover tooltips, double-click quick capture, right-click actions, and Collect All
 10. Control polish, generous harvest hitboxes, micro screen shake, keyboard shortcuts, and finalized README
+11. Interactive Level 1 tutorial walkthrough with live canvas spotlight rings, auto-advancing steps, and replay controls
 
 ## Running the Game
 

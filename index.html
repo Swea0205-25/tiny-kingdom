@@ -59,6 +59,7 @@
           <span>✨ Collect</span>
           <span id="collect-all-count" class="collect-badge">0</span>
         </button>
+        <button id="btn-hud-tutorial" class="icon-btn hidden" type="button" title="Replay Level 1 Tutorial" aria-label="Replay Level 1 Tutorial">🧭</button>
         <button id="btn-hud-sound" class="icon-btn" type="button" title="Sound Settings" aria-label="Sound Settings">🔊</button>
         <button id="btn-hud-help" class="icon-btn" type="button" title="Instructions" aria-label="Instructions">?</button>
         <button id="btn-hud-menu" class="icon-btn" type="button" title="Main Menu" aria-label="Main Menu">☰</button>
@@ -71,6 +72,27 @@
 
       <!-- Floating Hover Tooltip -->
       <div id="map-tooltip" class="map-tooltip hidden" role="tooltip"></div>
+
+      <!-- Level 1 Interactive Tutorial Coach Card -->
+      <aside id="tutorial-card" class="tutorial-card hidden" aria-live="polite" aria-label="Level 1 Interactive Tutorial">
+        <div class="tutorial-top">
+          <span id="tutorial-step-badge" class="tutorial-badge">STEP 1 OF 4</span>
+          <div id="tutorial-dots" class="tutorial-dots" aria-hidden="true"></div>
+          <button id="btn-tutorial-skip" class="tutorial-skip" type="button" title="Skip Tutorial">Skip</button>
+        </div>
+        <div class="tutorial-body">
+          <div class="tutorial-icon" id="tutorial-icon" aria-hidden="true">🎯</div>
+          <div class="tutorial-copy">
+            <h3 id="tutorial-title">Select a Zone</h3>
+            <p id="tutorial-text">Click a highlighted resource zone to inspect its type, yield rate, and capture cost.</p>
+            <div id="tutorial-hint" class="tutorial-hint">Try clicking Oakwood Camp on the map</div>
+          </div>
+        </div>
+        <div class="tutorial-footer">
+          <button id="btn-tutorial-prev" class="tutorial-nav-btn" type="button">← Back</button>
+          <button id="btn-tutorial-next" class="menu-btn primary compact" type="button">Next →</button>
+        </div>
+      </aside>
 
       <!-- Selected Zone / Castle Inspector Card -->
       <aside id="inspector" class="inspector hidden" aria-live="polite">
@@ -188,6 +210,7 @@
             </div>
           </div>
           <div class="modal-footer">
+            <button id="btn-replay-tutorial" class="menu-btn compact" type="button">🧭 Replay Tutorial</button>
             <button class="menu-btn primary compact" data-close="modal-instructions" type="button">Got It</button>
           </div>
         </div>

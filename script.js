@@ -8,6 +8,42 @@ const WORLD_WIDTH = 1280;
 const WORLD_HEIGHT = 720;
 const STORAGE_KEY_SETTINGS = "tinyKingdom_g0076_settings";
 const STORAGE_KEY_PROGRESS = "tinyKingdom_g0076_progress";
+const STORAGE_KEY_TUTORIAL = "tinyKingdom_g0076_tutorial_done";
+
+const TUTORIAL_STEPS = [
+  {
+    id: "select",
+    icon: "🎯",
+    title: "Select a Resource Zone",
+    text: "Click any highlighted zone on the map to inspect its resource type, income rate, and capture cost.",
+    hint: "Goal: Click Oakwood Camp (or any glowing zone)",
+    tag: "1. SELECT",
+  },
+  {
+    id: "collect",
+    icon: "✨",
+    title: "Collect Resources",
+    text: "Your castle and owned zones generate bonus bubbles over time. Click the golden Royal Tax bubble or the Collect button.",
+    hint: "Goal: Collect Royal Tax from your castle (or press C)",
+    tag: "2. COLLECT",
+  },
+  {
+    id: "capture",
+    icon: "🚩",
+    title: "Capture a Territory",
+    text: "With enough Wood, Stone, Food, and Gold, click Capture Zone in the bottom bar — or double-click an affordable zone!",
+    hint: "Goal: Capture your first adjacent resource zone",
+    tag: "3. CAPTURE",
+  },
+  {
+    id: "expand",
+    icon: "👑",
+    title: "Expand Your Kingdom",
+    text: "Captured zones expand your royal-blue borders and unlock new frontier routes! Claim every zone to win Emerald Valley.",
+    hint: "Goal: Claim one more frontier zone or click Finish",
+    tag: "4. EXPAND",
+  },
+];
 
 const RESOURCE_KEYS = ["wood", "stone", "food", "gold"];
 const RESOURCE_META = {
@@ -374,6 +410,12 @@ const state = {
   clickRipples: [],
   shakeTime: 0,
   shakeStrength: 0,
+  tutorial: {
+    active: false,
+    step: 0,
+    completed: false,
+    capturesDuringGuide: 0,
+  },
   floatingTexts: [],
   particles: [],
   terrainCanvas: null,
@@ -422,6 +464,17 @@ const dom = {
   collectAllBtn: document.getElementById("btn-collect-all"),
   collectAllCount: document.getElementById("collect-all-count"),
   mapTooltip: document.getElementById("map-tooltip"),
+  hudTutorialBtn: document.getElementById("btn-hud-tutorial"),
+  tutorialCard: document.getElementById("tutorial-card"),
+  tutorialBadge: document.getElementById("tutorial-step-badge"),
+  tutorialDots: document.getElementById("tutorial-dots"),
+  tutorialIcon: document.getElementById("tutorial-icon"),
+  tutorialTitle: document.getElementById("tutorial-title"),
+  tutorialText: document.getElementById("tutorial-text"),
+  tutorialHint: document.getElementById("tutorial-hint"),
+  tutorialPrev: document.getElementById("btn-tutorial-prev"),
+  tutorialNext: document.getElementById("btn-tutorial-next"),
+  tutorialSkip: document.getElementById("btn-tutorial-skip"),
   toggleMasterSound: document.getElementById("toggle-master-sound"),
   toggleAmbient: document.getElementById("toggle-ambient"),
   sliderSfx: document.getElementById("slider-sfx"),
@@ -1094,6 +1147,9 @@ function renderMap(t, dt) {
 
   // Castle kingdom nameplate ribbon
   drawCastleNameplate(ctx, level.castle.x, level.castle.y + 42, level.castle.name);
+
+  // Interactive Level 1 tutorial spotlight ring & pointer tag
+  drawTutorialSpotlight(ctx, t);
 
   // Subtle click ripple feedback
   updateAndDrawClickRipples(ctx, dt);
@@ -1915,9 +1971,11 @@ function completeZoneCapture(zone) {
   spawnParticles(zone.x, zone.y, KINGDOM_COLOR_LIGHT, 16);
   updateHUD();
   renderInspector();
+  notifyTutorialAction("capture");
 
   const allOwned = state.zones.every((z) => z.ownership === "player");
   if (allOwned) {
+    finishTutorial(false);
     setTimeout(() => {
       if (state.screen === "playing" && state.zones.every((z) => z.ownership === "player")) {
         showVictoryScreen();
@@ -1938,6 +1996,7 @@ function collectZoneHarvest(zone) {
   soundEngine.playCollect();
   spawnParticles(zone.x, zone.y - 16, RESOURCE_META[zone.type].color, 12);
   renderInspector();
+  notifyTutorialAction("collect");
   return true;
 }
 
@@ -1952,6 +2011,7 @@ function collectCastleTax() {
   soundEngine.playCollect();
   spawnParticles(lvl.castle.x, lvl.castle.y - 20, "#facc15", 16);
   renderInspector();
+  notifyTutorialAction("collect");
   return true;
 }
 
@@ -2007,6 +2067,194 @@ function spawnClickRipple(x, y, color = "rgba(255,255,255,0.75)") {
 function selectEntity(id) {
   state.selectedId = id;
   renderInspector();
+  if (id && id !== "castle") {
+    notifyTutorialAction("select");
+  }
+}
+
+/* ------------------ Level 1 Interactive Tutorial ------------------ */
+function loadTutorialState() {
+  try {
+    state.tutorial.completed = localStorage.getItem(STORAGE_KEY_TUTORIAL) === "1";
+  } catch (_) {
+    state.tutorial.completed = false;
+  }
+}
+
+function saveTutorialCompleted() {
+  state.tutorial.completed = true;
+  try {
+    localStorage.setItem(STORAGE_KEY_TUTORIAL, "1");
+  } catch (_) {}
+}
+
+function startTutorial(force = false) {
+  if (state.selectedLevelId !== 0) return;
+  if (!force && state.tutorial.completed) {
+    renderTutorialUI();
+    return;
+  }
+  state.tutorial.active = true;
+  state.tutorial.step = 0;
+  state.tutorial.capturesDuringGuide = 0;
+  renderTutorialUI();
+  updateHUD();
+}
+
+function setTutorialStep(stepIndex) {
+  const clamped = Math.max(0, Math.min(TUTORIAL_STEPS.length - 1, stepIndex));
+  state.tutorial.step = clamped;
+  // Guarantee an interactive bubble is ready when teaching resource collection
+  if (clamped === 1) {
+    const hasHarvest = state.zones.some((z) => z.ownership === "player" && z.harvestReady);
+    if (!hasHarvest && !state.castleTaxReady) {
+      state.castleTaxReady = true;
+      state.castleTaxTimer = 0;
+      updateHUD();
+    }
+  }
+  renderTutorialUI();
+}
+
+function finishTutorial(celebrate = true) {
+  const wasActive = state.tutorial.active;
+  state.tutorial.active = false;
+  saveTutorialCompleted();
+  renderTutorialUI();
+  if (celebrate && wasActive) {
+    const lvl = getCurrentLevel();
+    spawnFloatingText(lvl.castle.x, lvl.castle.y - 68, "Tutorial Complete!", "#fde047", 17);
+    spawnParticles(lvl.castle.x, lvl.castle.y - 24, "#facc15", 20);
+    soundEngine.playTestChime();
+  }
+}
+
+function notifyTutorialAction(action) {
+  if (!state.tutorial.active || state.selectedLevelId !== 0) return;
+  const step = state.tutorial.step;
+  if (action === "select" && step === 0) {
+    soundEngine.playTestChime();
+    setTutorialStep(1);
+  } else if (action === "collect" && step === 1) {
+    soundEngine.playTestChime();
+    setTutorialStep(2);
+  } else if (action === "capture") {
+    state.tutorial.capturesDuringGuide += 1;
+    if (step <= 2) {
+      setTutorialStep(3);
+    } else if (step === 3 && state.tutorial.capturesDuringGuide >= 2) {
+      finishTutorial(true);
+    }
+  }
+}
+
+function getTutorialTarget() {
+  if (!state.tutorial.active || state.screen !== "playing" || state.selectedLevelId !== 0) return null;
+  const lvl = getCurrentLevel();
+  const step = state.tutorial.step;
+
+  if (step === 0) {
+    const z = state.zones.find((item) => item.id === "z1" && item.ownership !== "player") || state.zones.find((item) => item.captureStatus === "available");
+    return z ? { x: z.x, y: z.y, r: 54, label: TUTORIAL_STEPS[0].tag } : null;
+  }
+  if (step === 1) {
+    const ownedReady = state.zones.find((item) => item.ownership === "player" && item.harvestReady);
+    if (ownedReady) return { x: ownedReady.x - 24, y: ownedReady.y - 26, r: 30, label: TUTORIAL_STEPS[1].tag };
+    return { x: lvl.castle.x - 36, y: lvl.castle.y - 46, r: 32, label: TUTORIAL_STEPS[1].tag };
+  }
+  if (step === 2) {
+    const z =
+      state.zones.find((item) => item.captureStatus === "available" && canAfford(item.cost)) ||
+      state.zones.find((item) => item.captureStatus === "available");
+    return z ? { x: z.x, y: z.y, r: 54, label: TUTORIAL_STEPS[2].tag } : null;
+  }
+  if (step === 3) {
+    const frontier =
+      state.zones.find((item) => item.captureStatus === "available" && item.id !== "z1") ||
+      state.zones.find((item) => item.captureStatus === "available");
+    return frontier ? { x: frontier.x, y: frontier.y, r: 54, label: TUTORIAL_STEPS[3].tag } : null;
+  }
+  return null;
+}
+
+function drawTutorialSpotlight(c, t) {
+  const target = getTutorialTarget();
+  if (!target) return;
+
+  const pulse = Math.sin(t * 5.2);
+  const ringR = target.r + pulse * 5;
+  c.save();
+  // Outer pulsing gold halo
+  c.strokeStyle = "rgba(250, 204, 21, 0.92)";
+  c.lineWidth = 3.5;
+  c.setLineDash([10, 6]);
+  c.lineDashOffset = -t * 28;
+  c.beginPath();
+  c.arc(target.x, target.y, ringR, 0, Math.PI * 2);
+  c.stroke();
+  c.setLineDash([]);
+
+  // Soft warm glow ring
+  c.strokeStyle = "rgba(254, 240, 138, 0.35)";
+  c.lineWidth = 8;
+  c.beginPath();
+  c.arc(target.x, target.y, ringR + 4, 0, Math.PI * 2);
+  c.stroke();
+
+  // Floating bouncing action pill above target
+  const bob = Math.sin(t * 6) * 4;
+  const labelY = Math.max(46, target.y - ringR - 22 + bob);
+  c.font = "800 10.5px 'Segoe UI', system-ui, sans-serif";
+  const pw = c.measureText(target.label).width + 16;
+  c.fillStyle = "#facc15";
+  c.strokeStyle = "#78350f";
+  c.lineWidth = 2;
+  c.beginPath();
+  c.roundRect(target.x - pw * 0.5, labelY - 10, pw, 20, 999);
+  c.fill();
+  c.stroke();
+
+  // Downward pointer arrow
+  c.fillStyle = "#facc15";
+  c.beginPath();
+  c.moveTo(target.x - 6, labelY + 10);
+  c.lineTo(target.x + 6, labelY + 10);
+  c.lineTo(target.x, labelY + 17);
+  c.closePath();
+  c.fill();
+
+  c.fillStyle = "#1e293b";
+  c.textAlign = "center";
+  c.textBaseline = "middle";
+  c.fillText(target.label, target.x, labelY + 0.5);
+  c.restore();
+}
+
+function renderTutorialUI() {
+  if (!dom.tutorialCard) return;
+  const showHudReplay = state.screen === "playing" && state.selectedLevelId === 0 && !state.tutorial.active;
+  if (dom.hudTutorialBtn) dom.hudTutorialBtn.classList.toggle("hidden", !showHudReplay);
+
+  if (!state.tutorial.active || state.screen !== "playing" || state.selectedLevelId !== 0) {
+    dom.tutorialCard.classList.add("hidden");
+    return;
+  }
+
+  const stepIdx = state.tutorial.step;
+  const step = TUTORIAL_STEPS[stepIdx];
+  dom.tutorialCard.classList.remove("hidden");
+  dom.tutorialBadge.textContent = `STEP ${stepIdx + 1} OF ${TUTORIAL_STEPS.length}`;
+  dom.tutorialIcon.textContent = step.icon;
+  dom.tutorialTitle.textContent = step.title;
+  dom.tutorialText.textContent = step.text;
+  dom.tutorialHint.textContent = step.hint;
+  dom.tutorialPrev.disabled = stepIdx === 0;
+  dom.tutorialNext.textContent = stepIdx === TUTORIAL_STEPS.length - 1 ? "Finish ✓" : "Next →";
+
+  dom.tutorialDots.innerHTML = TUTORIAL_STEPS.map((_, idx) => {
+    const cls = idx < stepIdx ? "done" : idx === stepIdx ? "active" : "";
+    return `<span class="tutorial-dot ${cls}"></span>`;
+  }).join("");
 }
 
 function renderInspector() {
@@ -2111,13 +2359,21 @@ function startGame() {
   initializeLevelState();
   dom.mainMenu.classList.add("hidden");
   dom.hud.classList.remove("hidden");
+  if (state.selectedLevelId === 0) {
+    startTutorial(false);
+  } else {
+    state.tutorial.active = false;
+    renderTutorialUI();
+  }
   requestAnimationFrame(resizeCanvas);
   soundEngine.syncAmbient();
 }
 
 function returnToMenu() {
   state.screen = "menu";
+  state.tutorial.active = false;
   dom.hud.classList.add("hidden");
+  dom.tutorialCard.classList.add("hidden");
   dom.mainMenu.classList.remove("hidden");
   requestAnimationFrame(resizeCanvas);
 }
@@ -2230,6 +2486,36 @@ function bindEvents() {
   });
   dom.collectAllBtn.addEventListener("click", () => {
     collectAllReady();
+  });
+  if (dom.hudTutorialBtn) {
+    dom.hudTutorialBtn.addEventListener("click", () => {
+      soundEngine.playClick();
+      startTutorial(true);
+    });
+  }
+  document.getElementById("btn-replay-tutorial").addEventListener("click", () => {
+    soundEngine.playClick();
+    closeModal("modal-instructions");
+    state.selectedLevelId = 0;
+    dom.menuSelectedLevel.textContent = getCurrentLevel().name;
+    startGame();
+    startTutorial(true);
+  });
+  dom.tutorialPrev.addEventListener("click", () => {
+    soundEngine.playClick();
+    setTutorialStep(state.tutorial.step - 1);
+  });
+  dom.tutorialNext.addEventListener("click", () => {
+    if (state.tutorial.step >= TUTORIAL_STEPS.length - 1) {
+      finishTutorial(true);
+    } else {
+      soundEngine.playClick();
+      setTutorialStep(state.tutorial.step + 1);
+    }
+  });
+  dom.tutorialSkip.addEventListener("click", () => {
+    soundEngine.playClick();
+    finishTutorial(false);
   });
   dom.canvas.addEventListener("mousemove", (e) => {
     if (state.screen !== "playing") {
@@ -2345,6 +2631,7 @@ function gameLoop(timestamp) {
 function init() {
   soundEngine.loadSettings();
   loadProgress();
+  loadTutorialState();
   initializeLevelState();
   syncSoundControls();
   renderLevelCards();
