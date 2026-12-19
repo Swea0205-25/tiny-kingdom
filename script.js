@@ -57,6 +57,8 @@ const KINGDOM_COLOR = "#2563eb";
 const KINGDOM_COLOR_LIGHT = "#60a5fa";
 const KINGDOM_FILL = "rgba(37, 99, 235, 0.17)";
 const KINGDOM_GLOW = "rgba(96, 165, 250, 0.38)";
+const RIVAL_COLOR = "#dc2626";
+const RIVAL_COLOR_LIGHT = "#f87171";
 const TERRITORY_GRID = 8;
 
 const LEVELS = [
@@ -460,6 +462,11 @@ const state = {
   terrainLevelId: -1,
   territoryCanvas: null,
   territoryDirty: true,
+  rivalTimer: 0,
+  rivalTargetId: null,
+  rivalProgress: 0,
+  rivalTerritoryCanvas: null,
+  rivalTerritoryDirty: true,
   clouds: [
     { x: 180, y: 160, rx: 120, ry: 48, speed: 12 },
     { x: 760, y: 290, rx: 150, ry: 55, speed: 9 },
@@ -748,9 +755,11 @@ function drawCompassRose(c, x, y) {
   c.restore();
 }
 
-function drawCastle(c, x, y, t) {
+function drawCastle(c, x, y, t, roofColor = KINGDOM_COLOR, isRival = false) {
   c.save();
   c.translate(x, y);
+  const scale = isRival ? 0.88 : 1;
+  c.scale(scale, scale);
 
   // Ground courtyard shadow
   c.fillStyle = "rgba(18, 36, 18, 0.28)";
@@ -793,8 +802,8 @@ function drawCastle(c, x, y, t) {
     c.fillStyle = "#dbe4ee";
     c.fillRect(tx, -28, 16, 46);
     c.strokeRect(tx, -28, 16, 46);
-    // Blue royal roofs
-    c.fillStyle = "#2563eb";
+    // Royal roofs
+    c.fillStyle = roofColor;
     c.beginPath();
     c.moveTo(tx - 3, -27);
     c.lineTo(tx + 8, -46);
@@ -810,7 +819,7 @@ function drawCastle(c, x, y, t) {
   c.strokeRect(-14, -36, 28, 42);
 
   // Keep roof
-  c.fillStyle = "#1d4ed8";
+  c.fillStyle = isRival ? "#991b1b" : "#1d4ed8";
   c.beginPath();
   c.moveTo(-18, -35);
   c.lineTo(0, -60);
@@ -834,7 +843,7 @@ function drawCastle(c, x, y, t) {
   c.lineTo(0, -78);
   c.stroke();
 
-  c.fillStyle = "#2563eb";
+  c.fillStyle = roofColor;
   c.beginPath();
   c.moveTo(0, -77);
   c.quadraticCurveTo(10, -79 + wave, 20, -73 - wave * 0.5);
@@ -1158,6 +1167,10 @@ function renderMap(t, dt) {
     ctx.beginPath();
     ctx.roundRect(22, 16, WORLD_WIDTH - 44, WORLD_HEIGHT - 32, 30);
     ctx.clip();
+    if (level.rivalCastle) {
+      ensureRivalTerritoryCanvas();
+      if (state.rivalTerritoryCanvas) ctx.drawImage(state.rivalTerritoryCanvas, 0, 0);
+    }
     ctx.drawImage(state.territoryCanvas, 0, 0);
     // Animated boundary expansion shockwaves
     updateAndDrawExpansionWaves(ctx, dt);
@@ -1189,7 +1202,13 @@ function renderMap(t, dt) {
   state.zones.forEach((z) => drawResourceZone(ctx, z, t));
 
   // Starting castle
-  drawCastle(ctx, level.castle.x, level.castle.y, t);
+  drawCastle(ctx, level.castle.x, level.castle.y, t, KINGDOM_COLOR);
+
+  // Rival AI castle (Levels 3 & 4)
+  if (level.rivalCastle) {
+    drawCastle(ctx, level.rivalCastle.x, level.rivalCastle.y, t, RIVAL_COLOR, true);
+    drawCastleNameplate(ctx, level.rivalCastle.x, level.rivalCastle.y + 42, level.rivalCastle.name, RIVAL_COLOR, RIVAL_COLOR_LIGHT);
+  }
 
   // Selection / hover halo on castle
   if (state.selectedId === "castle" || state.hoveredId === "castle") {
@@ -1504,6 +1523,136 @@ function updateResourceSimulation(dt) {
 
   // Update moving blockers & collision states
   updateBlockers(dt);
+
+  // Fair AI Rival Kingdom expansion
+  updateRivalAI(dt);
+}
+
+function updateRivalAI(dt) {
+  const lvl = getCurrentLevel();
+  if (!lvl.rivalCastle) return;
+
+  if (state.rivalTargetId) {
+    const target = state.zones.find((z) => z.id === state.rivalTargetId);
+    if (!target || target.ownership === "player" || target.ownership === "rival") {
+      state.rivalTargetId = null;
+      state.rivalProgress = 0;
+      return;
+    }
+    if (!target.blocked) {
+      state.rivalProgress += dt / 3.8;
+      if (state.rivalProgress >= 1) {
+        target.ownership = "rival";
+        target.captureStatus = "rival";
+        target.captureProgress = 0;
+        state.rivalTargetId = null;
+        state.rivalProgress = 0;
+        state.rivalTerritoryDirty = true;
+        updateZoneAvailability();
+        spawnFloatingText(target.x, target.y - 34, "RIVAL CLAIMED", "#f87171", 12);
+        spawnParticles(target.x, target.y, RIVAL_COLOR_LIGHT, 14);
+        soundEngine.playError();
+        updateHUD();
+        if (state.selectedId === target.id) renderInspector();
+      }
+    }
+    return;
+  }
+
+  state.rivalTimer += dt;
+  const interval = lvl.rivalInterval || 18;
+  if (state.rivalTimer < interval) return;
+  state.rivalTimer = 0;
+
+  // Choose closest unowned neutral zone near rival territory
+  const rivalSeeds = [{ x: lvl.rivalCastle.x, y: lvl.rivalCastle.y }];
+  state.zones.forEach((z) => {
+    if (z.ownership === "rival") rivalSeeds.push({ x: z.x, y: z.y });
+  });
+
+  const candidates = state.zones.filter((z) => z.ownership === "neutral" && z.captureStatus !== "capturing" && !z.blocked);
+  if (!candidates.length) return;
+
+  // Leave at least 1 easy target uncontested early; cap rival count reasonably
+  const rivalOwned = state.zones.filter((z) => z.ownership === "rival").length;
+  if (rivalOwned >= Math.ceil(state.zones.length * 0.45)) return;
+
+  candidates.sort((a, b) => {
+    const da = Math.min(...rivalSeeds.map((s) => Math.hypot(a.x - s.x, a.y - s.y)));
+    const db = Math.min(...rivalSeeds.map((s) => Math.hypot(b.x - s.x, b.y - s.y)));
+    return da - db;
+  });
+
+  const pick = candidates[0];
+  state.rivalTargetId = pick.id;
+  state.rivalProgress = 0;
+  spawnFloatingText(pick.x, pick.y - 46, "RIVAL CLAIMING!", "#fca5a5", 11);
+}
+
+function buildTerritoryMask(seeds, rgbEdge, rgbRim, rgbFill) {
+  const cols = Math.ceil(WORLD_WIDTH / TERRITORY_GRID);
+  const rows = Math.ceil(WORLD_HEIGHT / TERRITORY_GRID);
+  const field = new Float32Array(cols * rows);
+  for (let r = 0; r < rows; r++) {
+    const py = r * TERRITORY_GRID + TERRITORY_GRID * 0.5;
+    for (let c = 0; c < cols; c++) {
+      const px = c * TERRITORY_GRID + TERRITORY_GRID * 0.5;
+      let val = 0;
+      for (let i = 0; i < seeds.length; i++) {
+        const s = seeds[i];
+        const dx = px - s.x;
+        const dy = py - s.y;
+        val += (s.r * s.r) / (dx * dx + dy * dy + 1);
+      }
+      field[r * cols + c] = val;
+    }
+  }
+  const off = document.createElement("canvas");
+  off.width = WORLD_WIDTH;
+  off.height = WORLD_HEIGHT;
+  const octx = off.getContext("2d");
+  const img = octx.createImageData(WORLD_WIDTH, WORLD_HEIGHT);
+  const data = img.data;
+  const threshold = 1.0;
+
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      const v = field[r * cols + c];
+      if (v < threshold) continue;
+      const edge =
+        c === 0 || r === 0 || c === cols - 1 || r === rows - 1 ||
+        field[r * cols + c - 1] < threshold || field[r * cols + c + 1] < threshold ||
+        field[(r - 1) * cols + c] < threshold || field[(r + 1) * cols + c] < threshold;
+      const isInnerRim = !edge && v < threshold + 0.24;
+      const startX = c * TERRITORY_GRID;
+      const startY = r * TERRITORY_GRID;
+      for (let dy = 0; dy < TERRITORY_GRID && startY + dy < WORLD_HEIGHT; dy++) {
+        for (let dx = 0; dx < TERRITORY_GRID && startX + dx < WORLD_WIDTH; dx++) {
+          const idx = ((startY + dy) * WORLD_WIDTH + (startX + dx)) * 4;
+          const col = edge ? rgbEdge : isInnerRim ? rgbRim : rgbFill;
+          data[idx] = col[0];
+          data[idx + 1] = col[1];
+          data[idx + 2] = col[2];
+          data[idx + 3] = col[3];
+        }
+      }
+    }
+  }
+  octx.putImageData(img, 0, 0);
+  return off;
+}
+
+function ensureRivalTerritoryCanvas() {
+  const lvl = getCurrentLevel();
+  if (!lvl.rivalCastle) return;
+  if (!state.rivalTerritoryCanvas || state.rivalTerritoryDirty) {
+    const seeds = [{ x: lvl.rivalCastle.x, y: lvl.rivalCastle.y, r: lvl.rivalCastle.radius || 100 }];
+    state.zones.forEach((z) => {
+      if (z.ownership === "rival") seeds.push({ x: z.x, y: z.y, r: (z.radius || 108) * 0.96 });
+    });
+    state.rivalTerritoryCanvas = buildTerritoryMask(seeds, [220, 38, 38, 225], [248, 113, 113, 95], [220, 38, 38, 42]);
+    state.rivalTerritoryDirty = false;
+  }
 }
 
 function updateBlockers(dt) {
@@ -1744,8 +1893,10 @@ function drawZoneConnections(c, level, t) {
 
 function drawResourceZone(c, z, t) {
   const owned = z.ownership === "player";
+  const rivalOwned = z.ownership === "rival";
   const available = z.captureStatus === "available";
   const capturing = z.captureStatus === "capturing";
+  const rivalClaiming = state.rivalTargetId === z.id;
   const affordable = available && canAfford(z.cost);
   const selected = state.selectedId === z.id;
   const hovered = state.hoveredId === z.id;
@@ -1808,10 +1959,10 @@ function drawResourceZone(c, z, t) {
   c.lineTo(fx, fy - 2);
   c.stroke();
 
-  c.fillStyle = owned ? KINGDOM_COLOR : available ? "#f59e0b" : "#64748b";
+  c.fillStyle = owned ? KINGDOM_COLOR : rivalOwned ? RIVAL_COLOR : available ? "#f59e0b" : "#64748b";
   c.beginPath();
   c.moveTo(fx, fy - 2);
-  c.lineTo(fx + 16, fy + 3 + (owned ? Math.sin(t * 5 + z.x) * 1.4 : 0));
+  c.lineTo(fx + 16, fy + 3 + (owned || rivalOwned ? Math.sin(t * 5 + z.x) * 1.4 : 0));
   c.lineTo(fx, fy + 10);
   c.closePath();
   c.fill();
@@ -1839,11 +1990,11 @@ function drawResourceZone(c, z, t) {
   c.fillText(tagText, z.x, by + 0.5);
 
   // Status badge above zone
-  const statusLabel = owned ? "OWNED" : z.blocked ? "BLOCKED" : capturing ? `${Math.round(z.captureProgress * 100)}%` : affordable ? "CAPTURE" : available ? "AVAILABLE" : "LOCKED";
+  const statusLabel = owned ? "OWNED" : rivalOwned ? (available ? "CONTEST" : "RIVAL") : z.blocked ? "BLOCKED" : rivalClaiming ? "RIVAL!" : capturing ? `${Math.round(z.captureProgress * 100)}%` : affordable ? "CAPTURE" : available ? "AVAILABLE" : "LOCKED";
   c.font = "800 9px 'Segoe UI', system-ui, sans-serif";
   const sw = c.measureText(statusLabel).width + 12;
   const sy = z.y - 35;
-  c.fillStyle = owned ? "#1d4ed8" : z.blocked ? "#b91c1c" : capturing ? "#0284c7" : affordable ? "#ca8a04" : available ? "#475569" : "rgba(15, 23, 42, 0.8)";
+  c.fillStyle = owned ? "#1d4ed8" : rivalOwned ? "#b91c1c" : z.blocked ? "#b91c1c" : rivalClaiming ? "#dc2626" : capturing ? "#0284c7" : affordable ? "#ca8a04" : available ? "#475569" : "rgba(15, 23, 42, 0.8)";
   c.beginPath();
   c.roundRect(z.x - sw * 0.5, sy - 7, sw, 14, 999);
   c.fill();
@@ -1864,6 +2015,20 @@ function drawResourceZone(c, z, t) {
     c.lineCap = "round";
     c.beginPath();
     c.arc(z.x, z.y + 4, 43, -Math.PI * 0.5, -Math.PI * 0.5 + z.captureProgress * Math.PI * 2);
+    c.stroke();
+    c.restore();
+  } else if (rivalClaiming) {
+    c.save();
+    c.strokeStyle = "rgba(127, 29, 29, 0.65)";
+    c.lineWidth = 5;
+    c.beginPath();
+    c.arc(z.x, z.y + 4, 46, 0, Math.PI * 2);
+    c.stroke();
+    c.strokeStyle = "#f87171";
+    c.lineWidth = 4;
+    c.lineCap = "round";
+    c.beginPath();
+    c.arc(z.x, z.y + 4, 46, -Math.PI * 0.5, -Math.PI * 0.5 + state.rivalProgress * Math.PI * 2);
     c.stroke();
     c.restore();
   }
@@ -1891,7 +2056,7 @@ function drawResourceZone(c, z, t) {
   c.restore();
 }
 
-function drawCastleNameplate(c, x, y, label) {
+function drawCastleNameplate(c, x, y, label, dotColor = KINGDOM_COLOR, borderColor = KINGDOM_COLOR_LIGHT) {
   c.save();
   c.font = "800 12px 'Segoe UI', system-ui, sans-serif";
   const textW = c.measureText(label).width;
@@ -1899,14 +2064,14 @@ function drawCastleNameplate(c, x, y, label) {
   const boxW = textW + padX * 2 + 12;
   const boxH = 22;
   c.fillStyle = "rgba(15, 29, 48, 0.88)";
-  c.strokeStyle = KINGDOM_COLOR_LIGHT;
+  c.strokeStyle = borderColor;
   c.lineWidth = 1.6;
   c.beginPath();
   c.roundRect(x - boxW * 0.5, y - boxH * 0.5, boxW, boxH, 999);
   c.fill();
   c.stroke();
 
-  c.fillStyle = KINGDOM_COLOR;
+  c.fillStyle = dotColor;
   c.beginPath();
   c.arc(x - boxW * 0.5 + 11, y, 4.2, 0, Math.PI * 2);
   c.fill();
@@ -2024,12 +2189,17 @@ function initializeLevelState() {
     cost: { ...z.cost },
     yield: { ...z.yield },
     captureBonus: { ...z.captureBonus },
-    ownership: "neutral",
+    ownership: (lvl.startingRivalZones || []).includes(z.id) ? "rival" : "neutral",
     captureStatus: "locked",
     captureProgress: 0,
     harvestTimer: 0,
     harvestReady: false,
+    blocked: false,
   }));
+  state.rivalTimer = 4;
+  state.rivalTargetId = null;
+  state.rivalProgress = 0;
+  state.rivalTerritoryDirty = true;
   state.selectedId = null;
   state.castleTaxTimer = 0;
   state.castleTaxReady = false;
