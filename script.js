@@ -75,14 +75,14 @@ const LEVELS = [
       { x: 1170, y: 365, count: 12, r: 54 },
     ],
     decorLandmarks: [
-      { x: 210, y: 220, type: "wood" },
-      { x: 470, y: 170, type: "food" },
-      { x: 465, y: 390, type: "food" },
-      { x: 295, y: 565, type: "stone" },
-      { x: 535, y: 560, type: "wood" },
-      { x: 870, y: 310, type: "stone" },
-      { x: 910, y: 495, type: "food" },
-      { x: 1085, y: 265, type: "gold" },
+      { id: "z1", name: "Oakwood Camp", x: 210, y: 220, type: "wood", radius: 112, cost: { wood: 20, stone: 10, food: 15, gold: 20 }, yield: { wood: 3 }, captureBonus: { wood: 25, gold: 10 }, adjacentTo: ["castle", "z2", "z3"] },
+      { id: "z2", name: "North Meadow", x: 470, y: 170, type: "food", radius: 114, cost: { wood: 35, stone: 15, food: 10, gold: 25 }, yield: { food: 3 }, captureBonus: { food: 30, gold: 12 }, adjacentTo: ["z1", "z3", "z6"] },
+      { id: "z3", name: "Millbrook Fields", x: 465, y: 390, type: "food", radius: 116, cost: { wood: 25, stone: 10, food: 15, gold: 20 }, yield: { food: 4 }, captureBonus: { food: 28, wood: 10 }, adjacentTo: ["castle", "z1", "z2", "z5", "z6", "z7"] },
+      { id: "z4", name: "Greyrock Quarry", x: 295, y: 565, type: "stone", radius: 112, cost: { wood: 30, stone: 10, food: 20, gold: 25 }, yield: { stone: 3 }, captureBonus: { stone: 28, gold: 12 }, adjacentTo: ["castle", "z5"] },
+      { id: "z5", name: "Pinecrest Yard", x: 535, y: 560, type: "wood", radius: 114, cost: { wood: 25, stone: 25, food: 25, gold: 30 }, yield: { wood: 4 }, captureBonus: { wood: 35, stone: 12 }, adjacentTo: ["z3", "z4", "z7"] },
+      { id: "z6", name: "Riverbend Quarry", x: 870, y: 310, type: "stone", radius: 118, cost: { wood: 55, stone: 30, food: 35, gold: 45 }, yield: { stone: 4 }, captureBonus: { stone: 38, gold: 18 }, adjacentTo: ["z2", "z3", "z7", "z8"] },
+      { id: "z7", name: "Sunvale Granary", x: 910, y: 495, type: "food", radius: 118, cost: { wood: 50, stone: 40, food: 30, gold: 45 }, yield: { food: 5 }, captureBonus: { food: 42, gold: 18 }, adjacentTo: ["z3", "z5", "z6", "z8"] },
+      { id: "z8", name: "Crownpeak Mine", x: 1085, y: 265, type: "gold", radius: 124, cost: { wood: 75, stone: 60, food: 55, gold: 65 }, yield: { gold: 5 }, captureBonus: { gold: 65, stone: 20 }, adjacentTo: ["z6", "z7"] },
     ],
   },
   {
@@ -145,16 +145,16 @@ const LEVELS = [
       { x: 1065, y: 515, count: 11, r: 52 },
     ],
     decorLandmarks: [
-      { x: 545, y: 215, type: "food" },
-      { x: 745, y: 215, type: "wood" },
-      { x: 550, y: 515, type: "stone" },
-      { x: 750, y: 515, type: "food" },
-      { x: 210, y: 345, type: "wood" },
-      { x: 195, y: 165, type: "stone" },
-      { x: 225, y: 545, type: "gold" },
-      { x: 1065, y: 335, type: "stone" },
-      { x: 1085, y: 165, type: "gold" },
-      { x: 1055, y: 545, type: "wood" },
+      { id: "t1", name: "North Orchard", x: 545, y: 215, type: "food", radius: 108, cost: { wood: 25, stone: 10, food: 10, gold: 20 }, yield: { food: 3 }, captureBonus: { food: 26, gold: 10 }, adjacentTo: ["castle", "t2", "t5", "t6"] },
+      { id: "t2", name: "Timber Crossing", x: 745, y: 215, type: "wood", radius: 108, cost: { wood: 20, stone: 15, food: 15, gold: 20 }, yield: { wood: 3 }, captureBonus: { wood: 28, gold: 10 }, adjacentTo: ["castle", "t1", "t8", "t9"] },
+      { id: "t3", name: "Bridge Quarry", x: 550, y: 515, type: "stone", radius: 108, cost: { wood: 30, stone: 10, food: 20, gold: 25 }, yield: { stone: 3 }, captureBonus: { stone: 28, gold: 12 }, adjacentTo: ["castle", "t4", "t5", "t7"] },
+      { id: "t4", name: "South Wheatland", x: 750, y: 515, type: "food", radius: 108, cost: { wood: 25, stone: 20, food: 15, gold: 25 }, yield: { food: 3 }, captureBonus: { food: 30, gold: 12 }, adjacentTo: ["castle", "t3", "t8", "t10"] },
+      { id: "t5", name: "Westwood Mill", x: 210, y: 345, type: "wood", radius: 112, cost: { wood: 45, stone: 30, food: 30, gold: 40 }, yield: { wood: 4 }, captureBonus: { wood: 38, gold: 16 }, adjacentTo: ["t1", "t3", "t6", "t7"] },
+      { id: "t6", name: "Westcliff Quarry", x: 195, y: 165, type: "stone", radius: 110, cost: { wood: 55, stone: 35, food: 35, gold: 45 }, yield: { stone: 4 }, captureBonus: { stone: 40, gold: 18 }, adjacentTo: ["t1", "t5"] },
+      { id: "t7", name: "Amber Vein", x: 225, y: 545, type: "gold", radius: 114, cost: { wood: 70, stone: 55, food: 45, gold: 55 }, yield: { gold: 4 }, captureBonus: { gold: 60, stone: 18 }, adjacentTo: ["t3", "t5"] },
+      { id: "t8", name: "Eastbank Quarry", x: 1065, y: 335, type: "stone", radius: 112, cost: { wood: 50, stone: 30, food: 35, gold: 45 }, yield: { stone: 4 }, captureBonus: { stone: 38, gold: 16 }, adjacentTo: ["t2", "t4", "t9", "t10"] },
+      { id: "t9", name: "Sunspire Mine", x: 1085, y: 165, type: "gold", radius: 116, cost: { wood: 75, stone: 60, food: 50, gold: 60 }, yield: { gold: 5 }, captureBonus: { gold: 70, wood: 20 }, adjacentTo: ["t2", "t8"] },
+      { id: "t10", name: "Redwood Grove", x: 1055, y: 545, type: "wood", radius: 112, cost: { wood: 55, stone: 45, food: 40, gold: 45 }, yield: { wood: 5 }, captureBonus: { wood: 45, gold: 20 }, adjacentTo: ["t4", "t8"] },
     ],
   },
   {
@@ -208,18 +208,18 @@ const LEVELS = [
       { x: 965, y: 125, count: 10, r: 50 },
     ],
     decorLandmarks: [
-      { x: 420, y: 460, type: "food" },
-      { x: 860, y: 460, type: "wood" },
-      { x: 505, y: 390, type: "stone" },
-      { x: 775, y: 390, type: "food" },
-      { x: 215, y: 515, type: "wood" },
-      { x: 1065, y: 515, type: "stone" },
-      { x: 320, y: 190, type: "wood" },
-      { x: 515, y: 210, type: "stone" },
-      { x: 765, y: 205, type: "stone" },
-      { x: 965, y: 185, type: "food" },
-      { x: 165, y: 195, type: "gold" },
-      { x: 1115, y: 195, type: "gold" },
+      { id: "h1", name: "Valley Granary", x: 420, y: 460, type: "food", radius: 106, cost: { wood: 22, stone: 12, food: 12, gold: 18 }, yield: { food: 3 }, captureBonus: { food: 26, gold: 10 }, adjacentTo: ["castle", "h3", "h5"] },
+      { id: "h2", name: "South Pinewood", x: 860, y: 460, type: "wood", radius: 106, cost: { wood: 20, stone: 15, food: 15, gold: 18 }, yield: { wood: 3 }, captureBonus: { wood: 28, gold: 10 }, adjacentTo: ["castle", "h4", "h6"] },
+      { id: "h3", name: "Old Bridge Quarry", x: 505, y: 390, type: "stone", radius: 102, cost: { wood: 28, stone: 14, food: 20, gold: 24 }, yield: { stone: 3 }, captureBonus: { stone: 28, gold: 12 }, adjacentTo: ["castle", "h1", "h8"] },
+      { id: "h4", name: "Terrace Farms", x: 775, y: 390, type: "food", radius: 102, cost: { wood: 28, stone: 18, food: 18, gold: 24 }, yield: { food: 4 }, captureBonus: { food: 30, gold: 12 }, adjacentTo: ["castle", "h2", "h9"] },
+      { id: "h5", name: "Whispering Timber", x: 215, y: 515, type: "wood", radius: 112, cost: { wood: 40, stone: 28, food: 28, gold: 38 }, yield: { wood: 4 }, captureBonus: { wood: 36, gold: 15 }, adjacentTo: ["h1", "h7"] },
+      { id: "h6", name: "Ironhill Quarry", x: 1065, y: 515, type: "stone", radius: 112, cost: { wood: 45, stone: 25, food: 30, gold: 40 }, yield: { stone: 4 }, captureBonus: { stone: 36, gold: 16 }, adjacentTo: ["h2", "h10"] },
+      { id: "h7", name: "North Timber", x: 320, y: 190, type: "wood", radius: 108, cost: { wood: 50, stone: 38, food: 38, gold: 45 }, yield: { wood: 4 }, captureBonus: { wood: 42, gold: 18 }, adjacentTo: ["h5", "h8", "h11"] },
+      { id: "h8", name: "Summit Quarry", x: 515, y: 210, type: "stone", radius: 106, cost: { wood: 55, stone: 35, food: 40, gold: 48 }, yield: { stone: 5 }, captureBonus: { stone: 45, gold: 20 }, adjacentTo: ["h3", "h7", "h9"] },
+      { id: "h9", name: "Highland Quarry", x: 765, y: 205, type: "stone", radius: 106, cost: { wood: 55, stone: 35, food: 40, gold: 48 }, yield: { stone: 5 }, captureBonus: { stone: 45, gold: 20 }, adjacentTo: ["h4", "h8", "h10"] },
+      { id: "h10", name: "Frost Meadow", x: 965, y: 185, type: "food", radius: 108, cost: { wood: 50, stone: 40, food: 32, gold: 45 }, yield: { food: 5 }, captureBonus: { food: 48, gold: 20 }, adjacentTo: ["h6", "h9", "h12"] },
+      { id: "h11", name: "West Crown Mine", x: 165, y: 195, type: "gold", radius: 114, cost: { wood: 78, stone: 65, food: 58, gold: 65 }, yield: { gold: 5 }, captureBonus: { gold: 72, stone: 24 }, adjacentTo: ["h7"] },
+      { id: "h12", name: "East Crown Mine", x: 1115, y: 195, type: "gold", radius: 114, cost: { wood: 78, stone: 65, food: 58, gold: 65 }, yield: { gold: 5 }, captureBonus: { gold: 72, wood: 24 }, adjacentTo: ["h10"] },
     ],
   },
 ];
@@ -342,6 +342,7 @@ const state = {
   rates: { wood: 2, stone: 1, food: 2, gold: 1 },
   incomeTimer: 0,
   totalGathered: 0,
+  zones: [],
   floatingTexts: [],
   particles: [],
   terrainCanvas: null,
@@ -999,8 +1000,11 @@ function renderMap(t, dt) {
     ctx.restore();
   });
 
-  // Resource zone landmarks
-  level.decorLandmarks.forEach((z) => drawLandmarkIcon(ctx, z.x, z.y, z.type, t));
+  // Draw strategic route links between adjacent zones
+  drawZoneConnections(ctx, level, t);
+
+  // Resource zones with ownership & capture status
+  state.zones.forEach((z) => drawResourceZone(ctx, z, t));
 
   // Starting castle
   drawCastle(ctx, level.castle.x, level.castle.y, t);
@@ -1119,7 +1123,33 @@ function updateAndDrawFloatingTexts(c, dt) {
 }
 
 function recomputeResourceRates() {
-  state.rates = { wood: 2, stone: 1, food: 2, gold: 1 };
+  const rates = { wood: 2, stone: 1, food: 2, gold: 1 };
+  state.zones.forEach((z) => {
+    if (z.ownership === "player" && z.yield) {
+      RESOURCE_KEYS.forEach((k) => {
+        rates[k] += z.yield[k] || 0;
+      });
+    }
+  });
+  state.rates = rates;
+}
+
+function updateZoneAvailability() {
+  const ownedIds = new Set(["castle"]);
+  state.zones.forEach((z) => {
+    if (z.ownership === "player") ownedIds.add(z.id);
+  });
+
+  state.zones.forEach((z) => {
+    if (z.ownership === "player") {
+      z.captureStatus = "owned";
+    } else if (z.captureStatus === "capturing") {
+      // Preserve active capture animation
+    } else {
+      const hasOwnedNeighbor = (z.adjacentTo || []).some((id) => ownedIds.has(id));
+      z.captureStatus = hasOwnedNeighbor ? "available" : "locked";
+    }
+  });
 }
 
 function addResources(delta, showPopupAt = null, flash = true) {
@@ -1200,9 +1230,11 @@ function updateHUD() {
   if (dom.rateFood) dom.rateFood.textContent = `+${state.rates.food}`;
   if (dom.rateGold) dom.rateGold.textContent = `+${state.rates.gold}`;
   const lvl = getCurrentLevel();
+  const total = state.zones.length || lvl.zonesCount;
+  const ownedCount = state.zones.filter((z) => z.ownership === "player").length;
   dom.levelName.textContent = lvl.name;
-  dom.territoryLabel.textContent = `1 / ${lvl.zonesCount} Zones`;
-  dom.territoryFill.style.width = `${(1 / lvl.zonesCount) * 100}%`;
+  dom.territoryLabel.textContent = `${ownedCount} / ${total} Zones`;
+  dom.territoryFill.style.width = `${Math.max(4, (ownedCount / total) * 100)}%`;
 }
 
 function openModal(id) {
@@ -1238,10 +1270,8 @@ function renderLevelCards() {
       soundEngine.playClick();
       state.selectedLevelId = lvl.id;
       dom.menuSelectedLevel.textContent = lvl.name;
-      state.resources = { ...lvl.startingResources };
-      state.territoryDirty = true;
+      initializeLevelState();
       renderLevelCards();
-      updateHUD();
       closeModal("modal-levels");
     });
     dom.levelGrid.appendChild(card);
@@ -1255,6 +1285,136 @@ function syncSoundControls() {
   dom.sliderAmbient.value = Math.round(soundEngine.settings.ambientVolume * 100);
   dom.sfxLabel.textContent = `${dom.sliderSfx.value}%`;
   dom.ambientLabel.textContent = `${dom.sliderAmbient.value}%`;
+}
+
+function drawZoneConnections(c, level, t) {
+  const byId = new Map(state.zones.map((z) => [z.id, z]));
+  const drawn = new Set();
+
+  state.zones.forEach((z) => {
+    (z.adjacentTo || []).forEach((otherId) => {
+      const key = [z.id, otherId].sort().join(":");
+      if (drawn.has(key)) return;
+      drawn.add(key);
+
+      const other = otherId === "castle" ? { x: level.castle.x, y: level.castle.y, ownership: "player" } : byId.get(otherId);
+      if (!other) return;
+
+      const bothOwned = z.ownership === "player" && other.ownership === "player";
+      const frontier = (z.ownership === "player") !== (other.ownership === "player");
+
+      c.save();
+      c.beginPath();
+      c.moveTo(z.x, z.y);
+      c.lineTo(other.x, other.y);
+      if (bothOwned) {
+        c.strokeStyle = "rgba(96, 165, 250, 0.55)";
+        c.lineWidth = 2.8;
+      } else if (frontier) {
+        c.strokeStyle = "rgba(253, 224, 71, 0.65)";
+        c.lineWidth = 2.2;
+        c.setLineDash([7, 7]);
+        c.lineDashOffset = -t * 16;
+      } else {
+        c.strokeStyle = "rgba(255, 255, 255, 0.18)";
+        c.lineWidth = 1.5;
+        c.setLineDash([4, 8]);
+      }
+      c.stroke();
+      c.restore();
+    });
+  });
+}
+
+function drawResourceZone(c, z, t) {
+  const owned = z.ownership === "player";
+  const available = z.captureStatus === "available";
+  const affordable = available && canAfford(z.cost);
+
+  c.save();
+  if (!owned) {
+    const pulse = affordable ? 1 + Math.sin(t * 4.2 + z.x * 0.02) * 0.06 : 1;
+    c.save();
+    c.translate(z.x, z.y);
+    c.scale(pulse, pulse);
+    c.beginPath();
+    c.arc(0, 4, 42, 0, Math.PI * 2);
+    if (affordable) {
+      c.fillStyle = "rgba(250, 204, 21, 0.16)";
+      c.strokeStyle = "#facc15";
+      c.lineWidth = 2.8;
+    } else if (available) {
+      c.fillStyle = "rgba(255, 255, 255, 0.09)";
+      c.strokeStyle = "rgba(253, 224, 71, 0.72)";
+      c.lineWidth = 2;
+      c.setLineDash([6, 5]);
+    } else {
+      c.fillStyle = "rgba(15, 23, 42, 0.18)";
+      c.strokeStyle = "rgba(226, 232, 240, 0.42)";
+      c.lineWidth = 1.8;
+      c.setLineDash([5, 6]);
+    }
+    c.fill();
+    c.stroke();
+    c.restore();
+  }
+
+  drawLandmarkIcon(c, z.x, z.y, z.type, t);
+
+  // Ownership banner flag
+  c.save();
+  const fx = z.x + 25;
+  const fy = z.y - 26;
+  c.strokeStyle = "#334155";
+  c.lineWidth = 2;
+  c.beginPath();
+  c.moveTo(fx, fy + 28);
+  c.lineTo(fx, fy - 2);
+  c.stroke();
+
+  c.fillStyle = owned ? KINGDOM_COLOR : available ? "#f59e0b" : "#64748b";
+  c.beginPath();
+  c.moveTo(fx, fy - 2);
+  c.lineTo(fx + 16, fy + 3 + (owned ? Math.sin(t * 5 + z.x) * 1.4 : 0));
+  c.lineTo(fx, fy + 10);
+  c.closePath();
+  c.fill();
+  c.restore();
+
+  // Zone nameplate
+  const tagText = `${RESOURCE_META[z.type].icon} ${z.name}`;
+  c.font = "700 11px 'Segoe UI', system-ui, sans-serif";
+  const tw = c.measureText(tagText).width;
+  const bw = tw + 16;
+  const bh = 19;
+  const by = z.y + 34;
+
+  c.fillStyle = owned ? "rgba(15, 33, 61, 0.9)" : available ? "rgba(30, 38, 48, 0.88)" : "rgba(15, 23, 35, 0.78)";
+  c.strokeStyle = owned ? KINGDOM_COLOR_LIGHT : affordable ? "#facc15" : "rgba(255,255,255,0.28)";
+  c.lineWidth = 1.4;
+  c.beginPath();
+  c.roundRect(z.x - bw * 0.5, by - bh * 0.5, bw, bh, 999);
+  c.fill();
+  c.stroke();
+
+  c.fillStyle = "#f8fafc";
+  c.textAlign = "center";
+  c.textBaseline = "middle";
+  c.fillText(tagText, z.x, by + 0.5);
+
+  // Status badge above zone
+  const statusLabel = owned ? "OWNED" : z.captureStatus === "capturing" ? "CLAIMING" : affordable ? "CAPTURE" : available ? "AVAILABLE" : "LOCKED";
+  c.font = "800 9px 'Segoe UI', system-ui, sans-serif";
+  const sw = c.measureText(statusLabel).width + 12;
+  const sy = z.y - 35;
+  c.fillStyle = owned ? "#1d4ed8" : affordable ? "#ca8a04" : available ? "#475569" : "rgba(15, 23, 42, 0.8)";
+  c.beginPath();
+  c.roundRect(z.x - sw * 0.5, sy - 7, sw, 14, 999);
+  c.fill();
+  c.fillStyle = "#ffffff";
+  c.fillText(statusLabel, z.x, sy + 0.5);
+
+  c.restore();
 }
 
 function drawCastleNameplate(c, x, y, label) {
@@ -1289,7 +1449,13 @@ function drawCastleNameplate(c, x, y, label) {
 
 function getOwnedTerritorySeeds() {
   const lvl = getCurrentLevel();
-  return [{ x: lvl.castle.x, y: lvl.castle.y, r: lvl.castle.radius || 130 }];
+  const seeds = [{ x: lvl.castle.x, y: lvl.castle.y, r: lvl.castle.radius || 130 }];
+  state.zones.forEach((z) => {
+    if (z.ownership === "player") {
+      seeds.push({ x: z.x, y: z.y, r: z.radius || 112 });
+    }
+  });
+  return seeds;
 }
 
 function buildTerritoryCanvas() {
@@ -1379,10 +1545,22 @@ function ensureTerritoryCanvas() {
 function initializeLevelState() {
   const lvl = getCurrentLevel();
   state.resources = { ...lvl.startingResources };
+  state.zones = lvl.decorLandmarks.map((z) => ({
+    ...z,
+    cost: { ...z.cost },
+    yield: { ...z.yield },
+    captureBonus: { ...z.captureBonus },
+    ownership: "neutral",
+    captureStatus: "locked",
+    captureProgress: 0,
+    harvestTimer: 0,
+    harvestReady: false,
+  }));
   state.incomeTimer = 0;
   state.totalGathered = 0;
   state.floatingTexts = [];
   state.particles = [];
+  updateZoneAvailability();
   recomputeResourceRates();
   state.territoryDirty = true;
   ensureTerrainCache();
