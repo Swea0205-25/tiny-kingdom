@@ -9,6 +9,12 @@ const WORLD_HEIGHT = 720;
 const STORAGE_KEY_SETTINGS = "tinyKingdom_g0076_settings";
 const STORAGE_KEY_PROGRESS = "tinyKingdom_g0076_progress";
 
+const KINGDOM_COLOR = "#2563eb";
+const KINGDOM_COLOR_LIGHT = "#60a5fa";
+const KINGDOM_FILL = "rgba(37, 99, 235, 0.17)";
+const KINGDOM_GLOW = "rgba(96, 165, 250, 0.38)";
+const TERRITORY_GRID = 8;
+
 const LEVELS = [
   {
     id: 0,
@@ -17,7 +23,8 @@ const LEVELS = [
     zonesCount: 8,
     description: "Sunlit meadows split by a winding creek with rich starter timber and farmland.",
     swatch: "linear-gradient(135deg, #4b8f4c 0%, #72b356 50%, #3b8ec2 100%)",
-    castle: { x: 250, y: 390, name: "Highgarden Keep" },
+    castle: { x: 250, y: 390, name: "Highgarden Keep", radius: 132 },
+    startingResources: { wood: 90, stone: 55, food: 75, gold: 80 },
     theme: { grassA: "#76b85a", grassB: "#63a349", grassLight: "#87c966", shore: "#e5d3a1" },
     rivers: [
       {
@@ -77,7 +84,8 @@ const LEVELS = [
     zonesCount: 10,
     description: "Two rushing rivers divide fortified bridges, stone quarries, and lucrative gold veins.",
     swatch: "linear-gradient(135deg, #2d6a4f 0%, #3b8ec2 45%, #6b7280 100%)",
-    castle: { x: 640, y: 365, name: "Riverwatch Citadel" },
+    castle: { x: 640, y: 365, name: "Riverwatch Citadel", radius: 128 },
+    startingResources: { wood: 85, stone: 60, food: 70, gold: 75 },
     theme: { grassA: "#6aa85c", grassB: "#57924b", grassLight: "#7cb96b", shore: "#ded0a3" },
     rivers: [
       {
@@ -148,7 +156,8 @@ const LEVELS = [
     zonesCount: 12,
     description: "Rugged alpine passes guard ancient mines surrounding a grand highland valley.",
     swatch: "linear-gradient(135deg, #475569 0%, #659956 55%, #b45309 100%)",
-    castle: { x: 640, y: 520, name: "Crownspire Fortress" },
+    castle: { x: 640, y: 520, name: "Crownspire Fortress", radius: 126 },
+    startingResources: { wood: 80, stone: 65, food: 65, gold: 70 },
     theme: { grassA: "#6e9e5b", grassB: "#5a864a", grassLight: "#82b46b", shore: "#d8ccb0" },
     rivers: [
       {
@@ -324,6 +333,8 @@ const state = {
   resources: { wood: 0, stone: 0, food: 0, gold: 0 },
   terrainCanvas: null,
   terrainLevelId: -1,
+  territoryCanvas: null,
+  territoryDirty: true,
   clouds: [
     { x: 180, y: 160, rx: 120, ry: 48, speed: 12 },
     { x: 760, y: 290, rx: 150, ry: 55, speed: 9 },
@@ -942,6 +953,17 @@ function renderMap(t, dt) {
   // Cached static map terrain
   ctx.drawImage(state.terrainCanvas, 0, 0);
 
+  // Starting kingdom territory overlay (organic merged boundary)
+  ensureTerritoryCanvas();
+  if (state.territoryCanvas) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.roundRect(22, 16, WORLD_WIDTH - 44, WORLD_HEIGHT - 32, 30);
+    ctx.clip();
+    ctx.drawImage(state.territoryCanvas, 0, 0);
+    ctx.restore();
+  }
+
   // Animated river ripples
   ctx.save();
   ctx.beginPath();
@@ -965,6 +987,9 @@ function renderMap(t, dt) {
 
   // Starting castle
   drawCastle(ctx, level.castle.x, level.castle.y, t);
+
+  // Castle kingdom nameplate ribbon
+  drawCastleNameplate(ctx, level.castle.x, level.castle.y + 42, level.castle.name);
 
   // Soft drifting cloud shadows
   state.clouds.forEach((cl) => {
@@ -1066,6 +1091,8 @@ function renderLevelCards() {
       soundEngine.playClick();
       state.selectedLevelId = lvl.id;
       dom.menuSelectedLevel.textContent = lvl.name;
+      state.resources = { ...lvl.startingResources };
+      state.territoryDirty = true;
       renderLevelCards();
       updateHUD();
       closeModal("modal-levels");
@@ -1083,11 +1110,139 @@ function syncSoundControls() {
   dom.ambientLabel.textContent = `${dom.sliderAmbient.value}%`;
 }
 
+function drawCastleNameplate(c, x, y, label) {
+  c.save();
+  c.font = "800 12px 'Segoe UI', system-ui, sans-serif";
+  const textW = c.measureText(label).width;
+  const padX = 11;
+  const boxW = textW + padX * 2 + 12;
+  const boxH = 22;
+  c.fillStyle = "rgba(15, 29, 48, 0.88)";
+  c.strokeStyle = KINGDOM_COLOR_LIGHT;
+  c.lineWidth = 1.6;
+  c.beginPath();
+  c.roundRect(x - boxW * 0.5, y - boxH * 0.5, boxW, boxH, 999);
+  c.fill();
+  c.stroke();
+
+  c.fillStyle = KINGDOM_COLOR;
+  c.beginPath();
+  c.arc(x - boxW * 0.5 + 11, y, 4.2, 0, Math.PI * 2);
+  c.fill();
+  c.strokeStyle = "#ffffff";
+  c.lineWidth = 1.1;
+  c.stroke();
+
+  c.fillStyle = "#f8fafc";
+  c.textAlign = "left";
+  c.textBaseline = "middle";
+  c.fillText(label, x - boxW * 0.5 + 20, y + 0.5);
+  c.restore();
+}
+
+function getOwnedTerritorySeeds() {
+  const lvl = getCurrentLevel();
+  return [{ x: lvl.castle.x, y: lvl.castle.y, r: lvl.castle.radius || 130 }];
+}
+
+function buildTerritoryCanvas() {
+  const cols = Math.ceil(WORLD_WIDTH / TERRITORY_GRID);
+  const rows = Math.ceil(WORLD_HEIGHT / TERRITORY_GRID);
+  const field = new Float32Array(cols * rows);
+  const seeds = getOwnedTerritorySeeds();
+
+  for (let r = 0; r < rows; r++) {
+    const py = r * TERRITORY_GRID + TERRITORY_GRID * 0.5;
+    for (let c = 0; c < cols; c++) {
+      const px = c * TERRITORY_GRID + TERRITORY_GRID * 0.5;
+      let val = 0;
+      for (let i = 0; i < seeds.length; i++) {
+        const s = seeds[i];
+        const dx = px - s.x;
+        const dy = py - s.y;
+        const distSq = dx * dx + dy * dy + 1;
+        val += (s.r * s.r) / distSq;
+      }
+      field[r * cols + c] = val;
+    }
+  }
+
+  const off = document.createElement("canvas");
+  off.width = WORLD_WIDTH;
+  off.height = WORLD_HEIGHT;
+  const octx = off.getContext("2d");
+
+  const img = octx.createImageData(WORLD_WIDTH, WORLD_HEIGHT);
+  const data = img.data;
+  const threshold = 1.0;
+
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      const v = field[r * cols + c];
+      if (v < threshold) continue;
+
+      const edge =
+        c === 0 ||
+        r === 0 ||
+        c === cols - 1 ||
+        r === rows - 1 ||
+        field[r * cols + c - 1] < threshold ||
+        field[r * cols + c + 1] < threshold ||
+        field[(r - 1) * cols + c] < threshold ||
+        field[(r + 1) * cols + c] < threshold;
+
+      const isInnerRim = !edge && v < threshold + 0.24;
+
+      const startX = c * TERRITORY_GRID;
+      const startY = r * TERRITORY_GRID;
+      for (let dy = 0; dy < TERRITORY_GRID && startY + dy < WORLD_HEIGHT; dy++) {
+        for (let dx = 0; dx < TERRITORY_GRID && startX + dx < WORLD_WIDTH; dx++) {
+          const idx = ((startY + dy) * WORLD_WIDTH + (startX + dx)) * 4;
+          if (edge) {
+            data[idx] = 37;
+            data[idx + 1] = 99;
+            data[idx + 2] = 235;
+            data[idx + 3] = 235;
+          } else if (isInnerRim) {
+            data[idx] = 147;
+            data[idx + 1] = 197;
+            data[idx + 2] = 253;
+            data[idx + 3] = 105;
+          } else {
+            data[idx] = 59;
+            data[idx + 1] = 130;
+            data[idx + 2] = 246;
+            data[idx + 3] = 44;
+          }
+        }
+      }
+    }
+  }
+  octx.putImageData(img, 0, 0);
+  state.territoryDirty = false;
+  return off;
+}
+
+function ensureTerritoryCanvas() {
+  if (!state.territoryCanvas || state.territoryDirty) {
+    state.territoryCanvas = buildTerritoryCanvas();
+  }
+}
+
+function initializeLevelState() {
+  const lvl = getCurrentLevel();
+  state.resources = { ...lvl.startingResources };
+  state.territoryDirty = true;
+  ensureTerrainCache();
+  ensureTerritoryCanvas();
+  updateHUD();
+}
+
 function startGame() {
   state.screen = "playing";
+  initializeLevelState();
   dom.mainMenu.classList.add("hidden");
   dom.hud.classList.remove("hidden");
-  updateHUD();
   requestAnimationFrame(resizeCanvas);
   soundEngine.syncAmbient();
 }
@@ -1187,6 +1342,7 @@ function gameLoop(timestamp) {
 function init() {
   soundEngine.loadSettings();
   loadProgress();
+  initializeLevelState();
   syncSoundControls();
   renderLevelCards();
   bindEvents();
