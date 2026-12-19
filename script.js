@@ -1,6 +1,7 @@
 /**
  * G0076 — Tiny Kingdom
- * Phase 2: Functional Main Menu, Level Selection, Instructions, and Web Audio Sound Settings.
+ * Phase 3: Beautiful single-screen 2D kingdom map with grassland, rivers,
+ * bridges, forests, snow-capped mountains, castles, and resource-zone landmarks.
  */
 
 const WORLD_WIDTH = 1280;
@@ -8,30 +9,201 @@ const WORLD_HEIGHT = 720;
 const STORAGE_KEY_SETTINGS = "tinyKingdom_g0076_settings";
 const STORAGE_KEY_PROGRESS = "tinyKingdom_g0076_progress";
 
-const LEVEL_PREVIEWS = [
+const LEVELS = [
   {
     id: 0,
     name: "Emerald Valley",
     difficulty: "Beginner",
-    zones: 8,
+    zonesCount: 8,
     description: "Sunlit meadows split by a winding creek with rich starter timber and farmland.",
     swatch: "linear-gradient(135deg, #4b8f4c 0%, #72b356 50%, #3b8ec2 100%)",
+    castle: { x: 250, y: 390, name: "Highgarden Keep" },
+    theme: { grassA: "#76b85a", grassB: "#63a349", grassLight: "#87c966", shore: "#e5d3a1" },
+    rivers: [
+      {
+        width: 44,
+        points: [
+          [680, 12],
+          [650, 160],
+          [735, 315],
+          [660, 470],
+          [745, 620],
+          [715, 712],
+        ],
+      },
+    ],
+    bridges: [
+      { x: 695, y: 345, angle: 0.12 },
+      { x: 696, y: 515, angle: -0.25 },
+    ],
+    hills: [
+      { x: 280, y: 240, rx: 190, ry: 110 },
+      { x: 990, y: 230, rx: 195, ry: 120 },
+      { x: 460, y: 540, rx: 210, ry: 100 },
+      { x: 1010, y: 525, rx: 175, ry: 105 },
+    ],
+    mountains: [
+      { x: 120, y: 125, s: 1.05 },
+      { x: 185, y: 98, s: 0.8 },
+      { x: 95, y: 180, s: 0.72 },
+      { x: 1095, y: 110, s: 1.15 },
+      { x: 1165, y: 145, s: 0.9 },
+      { x: 1030, y: 92, s: 0.72 },
+      { x: 1150, y: 615, s: 0.92 },
+    ],
+    forestClusters: [
+      { x: 350, y: 115, count: 14, r: 62 },
+      { x: 120, y: 585, count: 16, r: 72 },
+      { x: 520, y: 235, count: 11, r: 52 },
+      { x: 855, y: 145, count: 13, r: 58 },
+      { x: 875, y: 610, count: 14, r: 60 },
+      { x: 1170, y: 365, count: 12, r: 54 },
+    ],
+    decorLandmarks: [
+      { x: 210, y: 220, type: "wood" },
+      { x: 470, y: 170, type: "food" },
+      { x: 465, y: 390, type: "food" },
+      { x: 295, y: 565, type: "stone" },
+      { x: 535, y: 560, type: "wood" },
+      { x: 870, y: 310, type: "stone" },
+      { x: 910, y: 495, type: "food" },
+      { x: 1085, y: 265, type: "gold" },
+    ],
   },
   {
     id: 1,
     name: "Twin Rivers",
     difficulty: "Intermediate",
-    zones: 10,
+    zonesCount: 10,
     description: "Two rushing rivers divide fortified bridges, stone quarries, and lucrative gold veins.",
     swatch: "linear-gradient(135deg, #2d6a4f 0%, #3b8ec2 45%, #6b7280 100%)",
+    castle: { x: 640, y: 365, name: "Riverwatch Citadel" },
+    theme: { grassA: "#6aa85c", grassB: "#57924b", grassLight: "#7cb96b", shore: "#ded0a3" },
+    rivers: [
+      {
+        width: 38,
+        points: [
+          [380, 12],
+          [340, 190],
+          [420, 380],
+          [355, 550],
+          [395, 712],
+        ],
+      },
+      {
+        width: 38,
+        points: [
+          [905, 12],
+          [940, 175],
+          [870, 370],
+          [935, 550],
+          [885, 712],
+        ],
+      },
+    ],
+    bridges: [
+      { x: 384, y: 335, angle: 0.25 },
+      { x: 380, y: 495, angle: -0.2 },
+      { x: 896, y: 325, angle: -0.22 },
+      { x: 904, y: 495, angle: 0.2 },
+    ],
+    hills: [
+      { x: 640, y: 365, rx: 190, ry: 165 },
+      { x: 185, y: 355, rx: 140, ry: 210 },
+      { x: 1095, y: 355, rx: 145, ry: 210 },
+    ],
+    mountains: [
+      { x: 110, y: 110, s: 1.05 },
+      { x: 175, y: 88, s: 0.78 },
+      { x: 1165, y: 112, s: 1.1 },
+      { x: 1095, y: 92, s: 0.76 },
+      { x: 115, y: 615, s: 0.9 },
+      { x: 1170, y: 615, s: 0.95 },
+    ],
+    forestClusters: [
+      { x: 645, y: 95, count: 14, r: 62 },
+      { x: 635, y: 625, count: 15, r: 66 },
+      { x: 205, y: 200, count: 11, r: 52 },
+      { x: 1075, y: 205, count: 11, r: 52 },
+      { x: 215, y: 505, count: 11, r: 52 },
+      { x: 1065, y: 515, count: 11, r: 52 },
+    ],
+    decorLandmarks: [
+      { x: 545, y: 215, type: "food" },
+      { x: 745, y: 215, type: "wood" },
+      { x: 550, y: 515, type: "stone" },
+      { x: 750, y: 515, type: "food" },
+      { x: 210, y: 345, type: "wood" },
+      { x: 195, y: 165, type: "stone" },
+      { x: 225, y: 545, type: "gold" },
+      { x: 1065, y: 335, type: "stone" },
+      { x: 1085, y: 165, type: "gold" },
+      { x: 1055, y: 545, type: "wood" },
+    ],
   },
   {
     id: 2,
     name: "Highland Crown",
     difficulty: "Expert",
-    zones: 12,
+    zonesCount: 12,
     description: "Rugged alpine passes guard ancient mines surrounding a grand highland valley.",
     swatch: "linear-gradient(135deg, #475569 0%, #659956 55%, #b45309 100%)",
+    castle: { x: 640, y: 520, name: "Crownspire Fortress" },
+    theme: { grassA: "#6e9e5b", grassB: "#5a864a", grassLight: "#82b46b", shore: "#d8ccb0" },
+    rivers: [
+      {
+        width: 36,
+        points: [
+          [14, 290],
+          [260, 260],
+          [520, 340],
+          [780, 240],
+          [1040, 315],
+          [1266, 265],
+        ],
+      },
+    ],
+    bridges: [
+      { x: 350, y: 282, angle: 1.72 },
+      { x: 640, y: 294, angle: 1.25 },
+      { x: 960, y: 288, angle: 1.7 },
+    ],
+    hills: [
+      { x: 640, y: 500, rx: 240, ry: 125 },
+      { x: 310, y: 160, rx: 190, ry: 95 },
+      { x: 970, y: 160, rx: 190, ry: 95 },
+    ],
+    mountains: [
+      { x: 640, y: 102, s: 1.28 },
+      { x: 560, y: 124, s: 0.96 },
+      { x: 725, y: 122, s: 0.98 },
+      { x: 105, y: 100, s: 1.05 },
+      { x: 1175, y: 102, s: 1.08 },
+      { x: 100, y: 600, s: 1.0 },
+      { x: 1180, y: 600, s: 1.02 },
+    ],
+    forestClusters: [
+      { x: 240, y: 420, count: 14, r: 58 },
+      { x: 1045, y: 425, count: 14, r: 58 },
+      { x: 430, y: 615, count: 12, r: 54 },
+      { x: 855, y: 615, count: 12, r: 54 },
+      { x: 320, y: 125, count: 10, r: 50 },
+      { x: 965, y: 125, count: 10, r: 50 },
+    ],
+    decorLandmarks: [
+      { x: 420, y: 460, type: "food" },
+      { x: 860, y: 460, type: "wood" },
+      { x: 505, y: 390, type: "stone" },
+      { x: 775, y: 390, type: "food" },
+      { x: 215, y: 515, type: "wood" },
+      { x: 1065, y: 515, type: "stone" },
+      { x: 320, y: 190, type: "wood" },
+      { x: 515, y: 210, type: "stone" },
+      { x: 765, y: 205, type: "stone" },
+      { x: 965, y: 185, type: "food" },
+      { x: 165, y: 195, type: "gold" },
+      { x: 1115, y: 195, type: "gold" },
+    ],
   },
 ];
 
@@ -39,8 +211,6 @@ const LEVEL_PREVIEWS = [
 const soundEngine = {
   ctx: null,
   ambientGain: null,
-  ambientOscA: null,
-  ambientOscB: null,
   settings: {
     enabled: true,
     sfxVolume: 0.75,
@@ -51,20 +221,14 @@ const soundEngine = {
   loadSettings() {
     try {
       const saved = JSON.parse(localStorage.getItem(STORAGE_KEY_SETTINGS) || "null");
-      if (saved && typeof saved === "object") {
-        this.settings = { ...this.settings, ...saved };
-      }
-    } catch (_) {
-      // Ignore storage errors
-    }
+      if (saved && typeof saved === "object") this.settings = { ...this.settings, ...saved };
+    } catch (_) {}
   },
 
   saveSettings() {
     try {
       localStorage.setItem(STORAGE_KEY_SETTINGS, JSON.stringify(this.settings));
-    } catch (_) {
-      // Ignore storage errors
-    }
+    } catch (_) {}
   },
 
   ensureContext() {
@@ -73,18 +237,14 @@ const soundEngine = {
       if (!AudioCtx) return null;
       this.ctx = new AudioCtx();
     }
-    if (this.ctx.state === "suspended") {
-      this.ctx.resume().catch(() => {});
-    }
+    if (this.ctx.state === "suspended") this.ctx.resume().catch(() => {});
     return this.ctx;
   },
 
   syncAmbient() {
     const shouldPlay = this.settings.enabled && this.settings.ambientEnabled && this.settings.ambientVolume > 0;
     if (!shouldPlay) {
-      if (this.ambientGain && this.ctx) {
-        this.ambientGain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.15);
-      }
+      if (this.ambientGain && this.ctx) this.ambientGain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.15);
       return;
     }
     const ctx = this.ensureContext();
@@ -92,30 +252,22 @@ const soundEngine = {
     if (!this.ambientGain) {
       const gain = ctx.createGain();
       gain.gain.value = 0;
-
       const filter = ctx.createBiquadFilter();
       filter.type = "lowpass";
       filter.frequency.value = 420;
-
       const oscA = ctx.createOscillator();
       oscA.type = "sine";
-      oscA.frequency.value = 146.83; // D3 gentle drone
-
+      oscA.frequency.value = 146.83;
       const oscB = ctx.createOscillator();
       oscB.type = "triangle";
-      oscB.frequency.value = 220.0; // A3 soft fifth
-
+      oscB.frequency.value = 220.0;
       oscA.connect(filter);
       oscB.connect(filter);
       filter.connect(gain);
       gain.connect(ctx.destination);
-
       oscA.start();
       oscB.start();
-
       this.ambientGain = gain;
-      this.ambientOscA = oscA;
-      this.ambientOscB = oscB;
     }
     this.ambientGain.gain.setTargetAtTime(this.settings.ambientVolume * 0.06, ctx.currentTime, 0.25);
   },
@@ -150,27 +302,39 @@ const soundEngine = {
   },
 };
 
-/* ------------------ Game State ------------------ */
+/* ------------------ Deterministic PRNG ------------------ */
+function mulberry32(seed) {
+  let a = seed >>> 0;
+  return function () {
+    a |= 0;
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/* ------------------ State ------------------ */
 const state = {
   screen: "menu",
   selectedLevelId: 0,
   lastTime: 0,
   elapsed: 0,
   progress: {},
-  resources: {
-    wood: 0,
-    stone: 0,
-    food: 0,
-    gold: 0,
-  },
-  viewport: {
-    width: WORLD_WIDTH,
-    height: WORLD_HEIGHT,
-    scale: 1,
-    offsetX: 0,
-    offsetY: 0,
-    dpr: 1,
-  },
+  resources: { wood: 0, stone: 0, food: 0, gold: 0 },
+  terrainCanvas: null,
+  terrainLevelId: -1,
+  clouds: [
+    { x: 180, y: 160, rx: 120, ry: 48, speed: 12 },
+    { x: 760, y: 290, rx: 150, ry: 55, speed: 9 },
+    { x: 460, y: 540, rx: 130, ry: 46, speed: 14 },
+  ],
+  birds: [
+    { x: 240, y: 210, speed: 24, phase: 0.4 },
+    { x: 265, y: 222, speed: 24, phase: 1.1 },
+    { x: 920, y: 390, speed: 19, phase: 2.2 },
+  ],
+  viewport: { width: WORLD_WIDTH, height: WORLD_HEIGHT, scale: 1, offsetX: 0, offsetY: 0, dpr: 1 },
 };
 
 const dom = {
@@ -184,10 +348,6 @@ const dom = {
   resStone: document.getElementById("res-stone"),
   resFood: document.getElementById("res-food"),
   resGold: document.getElementById("res-gold"),
-  rateWood: document.getElementById("rate-wood"),
-  rateStone: document.getElementById("rate-stone"),
-  rateFood: document.getElementById("rate-food"),
-  rateGold: document.getElementById("rate-gold"),
   levelName: document.getElementById("hud-level-name"),
   territoryFill: document.getElementById("territory-fill"),
   territoryLabel: document.getElementById("territory-label"),
@@ -201,6 +361,640 @@ const dom = {
 
 const ctx = dom.canvas.getContext("2d");
 
+/* ------------------ Terrain Drawing Helpers ------------------ */
+function traceSmoothCurve(c, pts) {
+  if (pts.length < 2) return;
+  c.beginPath();
+  c.moveTo(pts[0][0], pts[0][1]);
+  for (let i = 1; i < pts.length - 1; i++) {
+    const mx = (pts[i][0] + pts[i + 1][0]) * 0.5;
+    const my = (pts[i][1] + pts[i + 1][1]) * 0.5;
+    c.quadraticCurveTo(pts[i][0], pts[i][1], mx, my);
+  }
+  const last = pts[pts.length - 1];
+  c.lineTo(last[0], last[1]);
+}
+
+function drawTree(c, x, y, size, pine, rng) {
+  // Shadow
+  c.fillStyle = "rgba(18, 42, 18, 0.24)";
+  c.beginPath();
+  c.ellipse(x + 4, y + 6, size * 0.9, size * 0.48, 0, 0, Math.PI * 2);
+  c.fill();
+
+  // Trunk
+  c.fillStyle = "#5c3d22";
+  c.fillRect(x - size * 0.16, y - size * 0.2, size * 0.32, size * 0.58);
+
+  if (pine) {
+    const dark = rng() > 0.5 ? "#1f5a33" : "#26643a";
+    const mid = rng() > 0.5 ? "#2f7c46" : "#37884c";
+    for (let i = 0; i < 3; i++) {
+      const w = size * (1.05 - i * 0.24);
+      const baseY = y - size * (0.05 + i * 0.42);
+      const topY = baseY - size * 0.95;
+      c.fillStyle = i % 2 === 0 ? dark : mid;
+      c.beginPath();
+      c.moveTo(x, topY);
+      c.lineTo(x + w, baseY);
+      c.lineTo(x - w, baseY);
+      c.closePath();
+      c.fill();
+    }
+    c.fillStyle = "rgba(170, 232, 145, 0.24)";
+    c.beginPath();
+    c.moveTo(x, y - size * 1.84);
+    c.lineTo(x - size * 0.45, y - size * 0.92);
+    c.lineTo(x, y - size * 0.92);
+    c.closePath();
+    c.fill();
+  } else {
+    c.fillStyle = "#2b6e35";
+    c.beginPath();
+    c.arc(x, y - size * 0.65, size * 0.85, 0, Math.PI * 2);
+    c.fill();
+    c.fillStyle = "#3f8d42";
+    c.beginPath();
+    c.arc(x - size * 0.22, y - size * 0.85, size * 0.58, 0, Math.PI * 2);
+    c.fill();
+    c.fillStyle = "rgba(178, 232, 128, 0.35)";
+    c.beginPath();
+    c.arc(x - size * 0.35, y - size * 1.0, size * 0.32, 0, Math.PI * 2);
+    c.fill();
+  }
+}
+
+function drawMountain(c, x, y, s) {
+  const w = 66 * s;
+  const h = 76 * s;
+  // Ground shadow
+  c.fillStyle = "rgba(19, 32, 24, 0.22)";
+  c.beginPath();
+  c.ellipse(x + 12 * s, y + 6 * s, w * 0.9, 18 * s, 0, 0, Math.PI * 2);
+  c.fill();
+
+  // Left sunlit slope
+  c.fillStyle = "#8a99a8";
+  c.beginPath();
+  c.moveTo(x, y - h);
+  c.lineTo(x - w, y + 8 * s);
+  c.lineTo(x + 6 * s, y + 12 * s);
+  c.closePath();
+  c.fill();
+
+  // Right shaded slope
+  c.fillStyle = "#566370";
+  c.beginPath();
+  c.moveTo(x, y - h);
+  c.lineTo(x + w, y + 8 * s);
+  c.lineTo(x + 6 * s, y + 12 * s);
+  c.closePath();
+  c.fill();
+
+  // Ridge highlight
+  c.strokeStyle = "#cbd5e1";
+  c.lineWidth = Math.max(1.5, 2 * s);
+  c.beginPath();
+  c.moveTo(x, y - h);
+  c.lineTo(x + 6 * s, y + 12 * s);
+  c.stroke();
+
+  // Snow cap
+  c.fillStyle = "#f1f5f9";
+  c.beginPath();
+  c.moveTo(x, y - h);
+  c.lineTo(x - w * 0.38, y - h * 0.45);
+  c.lineTo(x - w * 0.14, y - h * 0.54);
+  c.lineTo(x + 2 * s, y - h * 0.42);
+  c.lineTo(x + w * 0.18, y - h * 0.56);
+  c.lineTo(x + w * 0.36, y - h * 0.45);
+  c.closePath();
+  c.fill();
+
+  // Shaded snow right side
+  c.fillStyle = "#cbd5e1";
+  c.beginPath();
+  c.moveTo(x, y - h);
+  c.lineTo(x + 2 * s, y - h * 0.42);
+  c.lineTo(x + w * 0.18, y - h * 0.56);
+  c.lineTo(x + w * 0.36, y - h * 0.45);
+  c.closePath();
+  c.fill();
+}
+
+function drawBridge(c, x, y, angle) {
+  c.save();
+  c.translate(x, y);
+  c.rotate(angle);
+  // Shadow over water
+  c.fillStyle = "rgba(8, 25, 42, 0.34)";
+  c.fillRect(-38, -14, 76, 34);
+  // Stone deck
+  c.fillStyle = "#b8a88d";
+  c.strokeStyle = "#6c5d46";
+  c.lineWidth = 2;
+  c.beginPath();
+  c.roundRect(-36, -15, 72, 30, 5);
+  c.fill();
+  c.stroke();
+  // Planks
+  c.strokeStyle = "rgba(92, 74, 52, 0.42)";
+  c.lineWidth = 1.5;
+  for (let px = -26; px <= 26; px += 10) {
+    c.beginPath();
+    c.moveTo(px, -13);
+    c.lineTo(px, 13);
+    c.stroke();
+  }
+  // Stone parapets
+  c.fillStyle = "#d6c9b2";
+  c.fillRect(-38, -17, 76, 6);
+  c.fillRect(-38, 11, 76, 6);
+  c.restore();
+}
+
+function drawCompassRose(c, x, y) {
+  c.save();
+  c.translate(x, y);
+  c.globalAlpha = 0.72;
+  c.fillStyle = "rgba(20, 34, 48, 0.55)";
+  c.strokeStyle = "#e8d2a0";
+  c.lineWidth = 1.8;
+  c.beginPath();
+  c.arc(0, 0, 26, 0, Math.PI * 2);
+  c.fill();
+  c.stroke();
+
+  c.fillStyle = "#f5d07a";
+  c.beginPath();
+  c.moveTo(0, -21);
+  c.lineTo(6, 0);
+  c.lineTo(0, -4);
+  c.lineTo(-6, 0);
+  c.closePath();
+  c.fill();
+
+  c.fillStyle = "#cbd5e1";
+  c.beginPath();
+  c.moveTo(0, 21);
+  c.lineTo(6, 0);
+  c.lineTo(0, 4);
+  c.lineTo(-6, 0);
+  c.closePath();
+  c.fill();
+
+  c.fillStyle = "#fff7d6";
+  c.font = "700 9px 'Segoe UI', system-ui, sans-serif";
+  c.textAlign = "center";
+  c.fillText("N", 0, -29);
+  c.restore();
+}
+
+function drawCastle(c, x, y, t) {
+  c.save();
+  c.translate(x, y);
+
+  // Ground courtyard shadow
+  c.fillStyle = "rgba(18, 36, 18, 0.28)";
+  c.beginPath();
+  c.ellipse(3, 24, 52, 22, 0, 0, Math.PI * 2);
+  c.fill();
+
+  // Courtyard cobble pad
+  c.fillStyle = "#cfc3ad";
+  c.strokeStyle = "#8a7d65";
+  c.lineWidth = 2;
+  c.beginPath();
+  c.ellipse(0, 18, 46, 18, 0, 0, Math.PI * 2);
+  c.fill();
+  c.stroke();
+
+  // Outer curtain wall
+  c.fillStyle = "#e2e8f0";
+  c.strokeStyle = "#475569";
+  c.lineWidth = 2;
+  c.beginPath();
+  c.roundRect(-30, -8, 60, 28, 3);
+  c.fill();
+  c.stroke();
+
+  // Battlements
+  for (let bx = -28; bx <= 20; bx += 12) {
+    c.fillRect(bx, -14, 8, 6);
+    c.strokeRect(bx, -14, 8, 6);
+  }
+
+  // Gate arch
+  c.fillStyle = "#3f2e21";
+  c.beginPath();
+  c.roundRect(-8, 6, 16, 14, [8, 8, 0, 0]);
+  c.fill();
+
+  // Side towers
+  [-29, 13].forEach((tx) => {
+    c.fillStyle = "#dbe4ee";
+    c.fillRect(tx, -28, 16, 46);
+    c.strokeRect(tx, -28, 16, 46);
+    // Blue royal roofs
+    c.fillStyle = "#2563eb";
+    c.beginPath();
+    c.moveTo(tx - 3, -27);
+    c.lineTo(tx + 8, -46);
+    c.lineTo(tx + 19, -27);
+    c.closePath();
+    c.fill();
+    c.stroke();
+  });
+
+  // Central keep
+  c.fillStyle = "#f1f5f9";
+  c.fillRect(-14, -36, 28, 42);
+  c.strokeRect(-14, -36, 28, 42);
+
+  // Keep roof
+  c.fillStyle = "#1d4ed8";
+  c.beginPath();
+  c.moveTo(-18, -35);
+  c.lineTo(0, -60);
+  c.lineTo(18, -35);
+  c.closePath();
+  c.fill();
+  c.stroke();
+
+  // Keep window
+  c.fillStyle = "#f59e0b";
+  c.beginPath();
+  c.roundRect(-4, -22, 8, 11, [4, 4, 0, 0]);
+  c.fill();
+
+  // Fluttering banner
+  const wave = Math.sin(t * 5.2) * 3;
+  c.strokeStyle = "#475569";
+  c.lineWidth = 2;
+  c.beginPath();
+  c.moveTo(0, -60);
+  c.lineTo(0, -78);
+  c.stroke();
+
+  c.fillStyle = "#2563eb";
+  c.beginPath();
+  c.moveTo(0, -77);
+  c.quadraticCurveTo(10, -79 + wave, 20, -73 - wave * 0.5);
+  c.lineTo(15, -69 - wave * 0.3);
+  c.lineTo(20, -65 + wave * 0.4);
+  c.quadraticCurveTo(10, -66 + wave, 0, -65);
+  c.closePath();
+  c.fill();
+
+  c.restore();
+}
+
+function drawLandmarkIcon(c, x, y, type, t) {
+  c.save();
+  c.translate(x, y);
+  // Subtle base pad
+  c.fillStyle = "rgba(235, 224, 198, 0.72)";
+  c.strokeStyle = "rgba(75, 63, 44, 0.45)";
+  c.lineWidth = 2;
+  c.beginPath();
+  c.ellipse(0, 12, 26, 12, 0, 0, Math.PI * 2);
+  c.fill();
+  c.stroke();
+
+  if (type === "wood") {
+    // Timber cabin + log stack
+    c.fillStyle = "#8c5a32";
+    c.strokeStyle = "#4a2c15";
+    c.lineWidth = 1.6;
+    c.fillRect(-16, -6, 20, 16);
+    c.strokeRect(-16, -6, 20, 16);
+    c.fillStyle = "#a34a28";
+    c.beginPath();
+    c.moveTo(-20, -5);
+    c.lineTo(-6, -18);
+    c.lineTo(8, -5);
+    c.closePath();
+    c.fill();
+    c.stroke();
+    // Stacked logs
+    c.fillStyle = "#b57c4a";
+    [
+      [10, 6],
+      [16, 6],
+      [13, 1],
+    ].forEach(([lx, ly]) => {
+      c.beginPath();
+      c.arc(lx, ly, 4, 0, Math.PI * 2);
+      c.fill();
+      c.stroke();
+    });
+  } else if (type === "stone") {
+    // Quarry rocks
+    c.strokeStyle = "#334155";
+    c.lineWidth = 1.6;
+    c.fillStyle = "#94a3b8";
+    c.beginPath();
+    c.moveTo(-18, 10);
+    c.lineTo(-10, -12);
+    c.lineTo(6, -10);
+    c.lineTo(14, 10);
+    c.closePath();
+    c.fill();
+    c.stroke();
+    c.fillStyle = "#cbd5e1";
+    c.beginPath();
+    c.moveTo(-4, 11);
+    c.lineTo(4, -5);
+    c.lineTo(18, -2);
+    c.lineTo(20, 11);
+    c.closePath();
+    c.fill();
+    c.stroke();
+  } else if (type === "food") {
+    // Wheat patch + windmill
+    c.fillStyle = "#eab308";
+    c.beginPath();
+    c.ellipse(-10, 9, 13, 7, -0.2, 0, Math.PI * 2);
+    c.fill();
+    c.fillStyle = "#f1f5f9";
+    c.strokeStyle = "#475569";
+    c.lineWidth = 1.5;
+    c.beginPath();
+    c.moveTo(4, 12);
+    c.lineTo(8, -14);
+    c.lineTo(16, -14);
+    c.lineTo(20, 12);
+    c.closePath();
+    c.fill();
+    c.stroke();
+    c.save();
+    c.translate(12, -11);
+    c.rotate(t * 1.4);
+    c.strokeStyle = "#7c2d12";
+    c.lineWidth = 2.5;
+    for (let i = 0; i < 4; i++) {
+      c.rotate(Math.PI * 0.5);
+      c.beginPath();
+      c.moveTo(0, 0);
+      c.lineTo(0, -13);
+      c.stroke();
+    }
+    c.restore();
+  } else if (type === "gold") {
+    // Mine arch & glittering nuggets
+    c.fillStyle = "#64748b";
+    c.strokeStyle = "#334155";
+    c.lineWidth = 1.6;
+    c.beginPath();
+    c.moveTo(-20, 12);
+    c.quadraticCurveTo(0, -24, 20, 12);
+    c.closePath();
+    c.fill();
+    c.stroke();
+    c.fillStyle = "#1e293b";
+    c.beginPath();
+    c.roundRect(-8, -2, 16, 14, [8, 8, 0, 0]);
+    c.fill();
+    const sparkle = 0.7 + Math.sin(t * 4.5 + x) * 0.3;
+    c.fillStyle = `rgba(250, 204, 21, ${sparkle})`;
+    [
+      [-12, 8, 3.6],
+      [12, 7, 3.2],
+      [0, 11, 2.8],
+    ].forEach(([gx, gy, r]) => {
+      c.beginPath();
+      c.arc(gx, gy, r, 0, Math.PI * 2);
+      c.fill();
+    });
+  }
+  c.restore();
+}
+
+function buildTerrainCanvas(level) {
+  const off = document.createElement("canvas");
+  off.width = WORLD_WIDTH;
+  off.height = WORLD_HEIGHT;
+  const c = off.getContext("2d");
+  const rng = mulberry32(101 + level.id * 977);
+
+  // Island base with rounded shore border
+  c.save();
+  c.beginPath();
+  c.roundRect(22, 16, WORLD_WIDTH - 44, WORLD_HEIGHT - 32, 30);
+  c.fillStyle = level.theme.shore;
+  c.fill();
+  c.lineWidth = 8;
+  c.strokeStyle = "#c9b584";
+  c.stroke();
+  c.clip();
+
+  // Main grassland gradient
+  const gGrad = c.createLinearGradient(0, 0, WORLD_WIDTH, WORLD_HEIGHT);
+  gGrad.addColorStop(0, level.theme.grassLight);
+  gGrad.addColorStop(0.55, level.theme.grassA);
+  gGrad.addColorStop(1, level.theme.grassB);
+  c.fillStyle = gGrad;
+  c.fillRect(0, 0, WORLD_WIDTH, WORLD_HEIGHT);
+
+  // Gentle elevation meadow hills
+  level.hills.forEach((h) => {
+    const hg = c.createRadialGradient(h.x, h.y - 10, 10, h.x, h.y, h.rx);
+    hg.addColorStop(0, "rgba(182, 226, 128, 0.32)");
+    hg.addColorStop(0.65, "rgba(146, 204, 100, 0.14)");
+    hg.addColorStop(1, "rgba(80, 140, 62, 0)");
+    c.fillStyle = hg;
+    c.beginPath();
+    c.ellipse(h.x, h.y, h.rx, h.ry, 0, 0, Math.PI * 2);
+    c.fill();
+  });
+
+  // Subtle grass tufts and wildflowers
+  for (let i = 0; i < 220; i++) {
+    const gx = 40 + rng() * (WORLD_WIDTH - 80);
+    const gy = 34 + rng() * (WORLD_HEIGHT - 68);
+    c.strokeStyle = rng() > 0.4 ? "rgba(44, 96, 36, 0.25)" : "rgba(218, 245, 168, 0.28)";
+    c.lineWidth = 1.6;
+    c.beginPath();
+    c.moveTo(gx, gy);
+    c.lineTo(gx - 3, gy - 6);
+    c.moveTo(gx, gy);
+    c.lineTo(gx + 3, gy - 7);
+    c.stroke();
+
+    if (rng() > 0.84) {
+      c.fillStyle = rng() > 0.5 ? "rgba(254, 240, 138, 0.72)" : "rgba(255, 255, 255, 0.65)";
+      c.beginPath();
+      c.arc(gx + 5, gy - 2, 1.8, 0, Math.PI * 2);
+      c.fill();
+    }
+  }
+
+  // Soft dirt roads connecting castle to landmarks
+  c.save();
+  c.lineCap = "round";
+  c.strokeStyle = "rgba(198, 174, 128, 0.48)";
+  c.lineWidth = 14;
+  level.decorLandmarks.slice(0, 5).forEach((z) => {
+    c.beginPath();
+    c.moveTo(level.castle.x, level.castle.y + 12);
+    c.quadraticCurveTo((level.castle.x + z.x) * 0.5, (level.castle.y + z.y) * 0.5 - 20, z.x, z.y + 8);
+    c.stroke();
+  });
+  c.restore();
+
+  // Rivers (bank -> shallow -> deep water)
+  level.rivers.forEach((river) => {
+    c.save();
+    c.lineCap = "round";
+    c.lineJoin = "round";
+    traceSmoothCurve(c, river.points);
+    c.strokeStyle = "#dfd0a4";
+    c.lineWidth = river.width + 14;
+    c.stroke();
+
+    traceSmoothCurve(c, river.points);
+    c.strokeStyle = "#5aaad6";
+    c.lineWidth = river.width + 2;
+    c.stroke();
+
+    traceSmoothCurve(c, river.points);
+    c.strokeStyle = "#2f83b8";
+    c.lineWidth = river.width - 10;
+    c.stroke();
+    c.restore();
+  });
+
+  // Bridges over rivers
+  level.bridges.forEach((b) => drawBridge(c, b.x, b.y, b.angle));
+
+  // Forest clusters
+  level.forestClusters.forEach((cl) => {
+    const trees = [];
+    for (let i = 0; i < cl.count; i++) {
+      const a = rng() * Math.PI * 2;
+      const dist = Math.sqrt(rng()) * cl.r;
+      trees.push({
+        x: cl.x + Math.cos(a) * dist,
+        y: cl.y + Math.sin(a) * dist * 0.78,
+        size: 9 + rng() * 5.5,
+        pine: rng() > 0.32,
+      });
+    }
+    trees.sort((a, b) => a.y - b.y);
+    trees.forEach((tr) => drawTree(c, tr.x, tr.y, tr.size, tr.pine, rng));
+  });
+
+  // Mountains sorted by depth
+  [...level.mountains]
+    .sort((a, b) => a.y - b.y)
+    .forEach((m) => drawMountain(c, m.x, m.y, m.s));
+
+  // Subtle inner map vignette
+  const vig = c.createRadialGradient(WORLD_WIDTH * 0.5, WORLD_HEIGHT * 0.5, 290, WORLD_WIDTH * 0.5, WORLD_HEIGHT * 0.5, 760);
+  vig.addColorStop(0, "rgba(0,0,0,0)");
+  vig.addColorStop(1, "rgba(22, 42, 24, 0.24)");
+  c.fillStyle = vig;
+  c.fillRect(0, 0, WORLD_WIDTH, WORLD_HEIGHT);
+
+  drawCompassRose(c, 74, WORLD_HEIGHT - 68);
+  c.restore();
+
+  // Outer carved border frame
+  c.lineWidth = 4;
+  c.strokeStyle = "#f2dfb3";
+  c.beginPath();
+  c.roundRect(22, 16, WORLD_WIDTH - 44, WORLD_HEIGHT - 32, 30);
+  c.stroke();
+
+  return off;
+}
+
+function getCurrentLevel() {
+  return LEVELS[state.selectedLevelId] || LEVELS[0];
+}
+
+function ensureTerrainCache() {
+  const level = getCurrentLevel();
+  if (!state.terrainCanvas || state.terrainLevelId !== level.id) {
+    state.terrainCanvas = buildTerrainCanvas(level);
+    state.terrainLevelId = level.id;
+  }
+}
+
+/* ------------------ Render Loop ------------------ */
+function renderMap(t, dt) {
+  ensureTerrainCache();
+  const level = getCurrentLevel();
+  const { dpr, width, height, offsetX, offsetY, scale } = state.viewport;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+  // Ocean backdrop
+  const seaGrad = ctx.createRadialGradient(width * 0.5, height * 0.45, 100, width * 0.5, height * 0.5, Math.max(width, height) * 0.72);
+  seaGrad.addColorStop(0, "#245c7d");
+  seaGrad.addColorStop(1, "#0f2334");
+  ctx.fillStyle = seaGrad;
+  ctx.fillRect(0, 0, width, height);
+
+  ctx.save();
+  ctx.translate(offsetX, offsetY);
+  ctx.scale(scale, scale);
+
+  // Cached static map terrain
+  ctx.drawImage(state.terrainCanvas, 0, 0);
+
+  // Animated river ripples
+  ctx.save();
+  ctx.beginPath();
+  ctx.roundRect(22, 16, WORLD_WIDTH - 44, WORLD_HEIGHT - 32, 30);
+  ctx.clip();
+  level.rivers.forEach((river) => {
+    ctx.save();
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    traceSmoothCurve(ctx, river.points);
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.34)";
+    ctx.lineWidth = 3;
+    ctx.setLineDash([14, 34]);
+    ctx.lineDashOffset = -t * 28;
+    ctx.stroke();
+    ctx.restore();
+  });
+
+  // Resource zone landmarks
+  level.decorLandmarks.forEach((z) => drawLandmarkIcon(ctx, z.x, z.y, z.type, t));
+
+  // Starting castle
+  drawCastle(ctx, level.castle.x, level.castle.y, t);
+
+  // Soft drifting cloud shadows
+  state.clouds.forEach((cl) => {
+    cl.x += cl.speed * dt;
+    if (cl.x - cl.rx > WORLD_WIDTH + 60) cl.x = -cl.rx - 40;
+    ctx.fillStyle = "rgba(20, 42, 32, 0.08)";
+    ctx.beginPath();
+    ctx.ellipse(cl.x, cl.y, cl.rx, cl.ry, -0.08, 0, Math.PI * 2);
+    ctx.fill();
+  });
+
+  // Tiny soaring birds
+  ctx.strokeStyle = "rgba(255, 255, 255, 0.72)";
+  ctx.lineWidth = 1.6;
+  state.birds.forEach((b) => {
+    b.x += b.speed * dt;
+    if (b.x > WORLD_WIDTH + 40) b.x = -40;
+    const flap = Math.sin(t * 7 + b.phase) * 3;
+    ctx.beginPath();
+    ctx.moveTo(b.x - 6, b.y + flap);
+    ctx.quadraticCurveTo(b.x - 2, b.y - 4, b.x, b.y);
+    ctx.quadraticCurveTo(b.x + 2, b.y - 4, b.x + 6, b.y + flap);
+    ctx.stroke();
+  });
+
+  ctx.restore();
+  ctx.restore();
+}
+
+/* ------------------ UI / Menu Logic ------------------ */
 function loadProgress() {
   try {
     state.progress = JSON.parse(localStorage.getItem(STORAGE_KEY_PROGRESS) || "{}");
@@ -214,7 +1008,6 @@ function resizeCanvas() {
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
   const w = Math.max(1, Math.floor(rect.width));
   const h = Math.max(1, Math.floor(rect.height));
-
   dom.canvas.width = Math.floor(w * dpr);
   dom.canvas.height = Math.floor(h * dpr);
   dom.canvas.style.width = `${w}px`;
@@ -234,10 +1027,10 @@ function updateHUD() {
   dom.resStone.textContent = state.resources.stone;
   dom.resFood.textContent = state.resources.food;
   dom.resGold.textContent = state.resources.gold;
-  const lvl = LEVEL_PREVIEWS[state.selectedLevelId] || LEVEL_PREVIEWS[0];
+  const lvl = getCurrentLevel();
   dom.levelName.textContent = lvl.name;
-  dom.territoryLabel.textContent = `1 / ${lvl.zones} Zones`;
-  dom.territoryFill.style.width = `${(1 / lvl.zones) * 100}%`;
+  dom.territoryLabel.textContent = `1 / ${lvl.zonesCount} Zones`;
+  dom.territoryFill.style.width = `${(1 / lvl.zonesCount) * 100}%`;
 }
 
 function openModal(id) {
@@ -252,7 +1045,7 @@ function closeModal(id) {
 
 function renderLevelCards() {
   dom.levelGrid.innerHTML = "";
-  LEVEL_PREVIEWS.forEach((lvl) => {
+  LEVELS.forEach((lvl) => {
     const stars = state.progress[lvl.id]?.stars || 0;
     const card = document.createElement("button");
     card.type = "button";
@@ -265,7 +1058,7 @@ function renderLevelCards() {
       <div class="level-name">${lvl.name}</div>
       <div class="level-desc">${lvl.description}</div>
       <div class="level-meta">
-        <span>${lvl.zones} Resource Zones</span>
+        <span>${lvl.zonesCount} Resource Zones</span>
         <span>${lvl.id === state.selectedLevelId ? "Selected" : "Select →"}</span>
       </div>
     `;
@@ -306,52 +1099,44 @@ function returnToMenu() {
   requestAnimationFrame(resizeCanvas);
 }
 
-function bindMenuEvents() {
+function bindEvents() {
   document.getElementById("btn-play").addEventListener("click", () => {
     soundEngine.playClick();
     startGame();
   });
-
   document.getElementById("btn-levels").addEventListener("click", () => {
     soundEngine.playClick();
     renderLevelCards();
     openModal("modal-levels");
   });
-
   document.getElementById("btn-instructions").addEventListener("click", () => {
     soundEngine.playClick();
     openModal("modal-instructions");
   });
-
   document.getElementById("btn-sound").addEventListener("click", () => {
     soundEngine.playClick();
     syncSoundControls();
     openModal("modal-sound");
   });
-
   document.getElementById("btn-hud-sound").addEventListener("click", () => {
     soundEngine.playClick();
     syncSoundControls();
     openModal("modal-sound");
   });
-
   document.getElementById("btn-hud-help").addEventListener("click", () => {
     soundEngine.playClick();
     openModal("modal-instructions");
   });
-
   document.getElementById("btn-hud-menu").addEventListener("click", () => {
     soundEngine.playClick();
     returnToMenu();
   });
-
   document.querySelectorAll("[data-close]").forEach((btn) => {
     btn.addEventListener("click", () => {
       soundEngine.playClick();
       closeModal(btn.getAttribute("data-close"));
     });
   });
-
   document.querySelectorAll(".modal-backdrop").forEach((backdrop) => {
     backdrop.addEventListener("click", (e) => {
       if (e.target === backdrop) {
@@ -360,100 +1145,33 @@ function bindMenuEvents() {
       }
     });
   });
-
   dom.toggleMasterSound.addEventListener("change", () => {
     soundEngine.settings.enabled = dom.toggleMasterSound.checked;
     soundEngine.saveSettings();
     soundEngine.syncAmbient();
     soundEngine.playClick();
   });
-
   dom.toggleAmbient.addEventListener("change", () => {
     soundEngine.settings.ambientEnabled = dom.toggleAmbient.checked;
     soundEngine.saveSettings();
     soundEngine.syncAmbient();
     soundEngine.playClick();
   });
-
   dom.sliderSfx.addEventListener("input", () => {
     soundEngine.settings.sfxVolume = Number(dom.sliderSfx.value) / 100;
     dom.sfxLabel.textContent = `${dom.sliderSfx.value}%`;
     soundEngine.saveSettings();
   });
-
   dom.sliderAmbient.addEventListener("input", () => {
     soundEngine.settings.ambientVolume = Number(dom.sliderAmbient.value) / 100;
     dom.ambientLabel.textContent = `${dom.sliderAmbient.value}%`;
     soundEngine.saveSettings();
     soundEngine.syncAmbient();
   });
-
   document.getElementById("btn-test-sound").addEventListener("click", () => {
     soundEngine.playTestChime();
   });
-}
-
-function renderBackdropMap(t) {
-  const { dpr, width, height, offsetX, offsetY, scale } = state.viewport;
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-
-  const bgGrad = ctx.createRadialGradient(width * 0.5, height * 0.45, 80, width * 0.5, height * 0.5, Math.max(width, height) * 0.7);
-  bgGrad.addColorStop(0, "#245573");
-  bgGrad.addColorStop(1, "#122638");
-  ctx.fillStyle = bgGrad;
-  ctx.fillRect(0, 0, width, height);
-
-  ctx.save();
-  ctx.translate(offsetX, offsetY);
-  ctx.scale(scale, scale);
-
-  // Island parchment frame
-  ctx.fillStyle = "#6ca853";
-  ctx.beginPath();
-  ctx.roundRect(26, 20, WORLD_WIDTH - 52, WORLD_HEIGHT - 40, 28);
-  ctx.fill();
-  ctx.lineWidth = 6;
-  ctx.strokeStyle = "#e8d2a0";
-  ctx.stroke();
-
-  // Gentle river preview curve
-  ctx.save();
-  ctx.lineCap = "round";
-  ctx.strokeStyle = "#3b8ec2";
-  ctx.lineWidth = 42;
-  ctx.beginPath();
-  ctx.moveTo(46, 560);
-  ctx.bezierCurveTo(360, 440, 560, 620, 880, 320);
-  ctx.bezierCurveTo(1040, 170, 1140, 210, 1236, 120);
-  ctx.stroke();
-  ctx.strokeStyle = "rgba(255,255,255,0.28)";
-  ctx.lineWidth = 4;
-  ctx.setLineDash([18, 28]);
-  ctx.lineDashOffset = -t * 28;
-  ctx.stroke();
-  ctx.restore();
-
-  const pulse = 1 + Math.sin(t * 2.4) * 0.04;
-  ctx.save();
-  ctx.translate(WORLD_WIDTH * 0.5, WORLD_HEIGHT * 0.5);
-  ctx.scale(pulse, pulse);
-  ctx.fillStyle = "rgba(37, 99, 235, 0.18)";
-  ctx.strokeStyle = "rgba(37, 99, 235, 0.85)";
-  ctx.lineWidth = 3;
-  ctx.beginPath();
-  ctx.arc(0, 0, 74, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.stroke();
-  ctx.restore();
-
-  if (state.screen === "playing") {
-    ctx.fillStyle = "#ffffff";
-    ctx.textAlign = "center";
-    ctx.font = "700 22px 'Segoe UI', system-ui, sans-serif";
-    ctx.fillText(LEVEL_PREVIEWS[state.selectedLevelId].name, WORLD_WIDTH * 0.5, WORLD_HEIGHT * 0.5 + 8);
-  }
-
-  ctx.restore();
+  window.addEventListener("resize", resizeCanvas);
 }
 
 function gameLoop(timestamp) {
@@ -462,7 +1180,7 @@ function gameLoop(timestamp) {
   state.lastTime = timestamp;
   state.elapsed += dt;
 
-  renderBackdropMap(state.elapsed);
+  renderMap(state.elapsed, dt);
   requestAnimationFrame(gameLoop);
 }
 
@@ -471,10 +1189,9 @@ function init() {
   loadProgress();
   syncSoundControls();
   renderLevelCards();
-  bindMenuEvents();
+  bindEvents();
   resizeCanvas();
   updateHUD();
-  window.addEventListener("resize", resizeCanvas);
   requestAnimationFrame(gameLoop);
 }
 
