@@ -67,6 +67,9 @@ const LEVELS = [
     zonesCount: 8,
     description: "Sunlit meadows split by a winding creek with rich starter timber and farmland.",
     swatch: "linear-gradient(135deg, #4b8f4c 0%, #72b356 50%, #3b8ec2 100%)",
+    objectives: [
+      { id: "l1_all", label: "Claim all resource zones", type: "totalZones", target: 8 },
+    ],
     castle: { x: 250, y: 390, name: "Highgarden Keep", radius: 132 },
     startingResources: { wood: 90, stone: 55, food: 75, gold: 80 },
     theme: { grassA: "#76b85a", grassB: "#63a349", grassLight: "#87c966", shore: "#e5d3a1" },
@@ -134,6 +137,11 @@ const LEVELS = [
     blockers: [
       { id: "b1", label: "River Raider", points: [[225, 225], [225, 505]], speed: 0.19, radius: 24, phase: 0.0 },
       { id: "b2", label: "East Sentinel", points: [[1055, 505], [1055, 225]], speed: 0.18, radius: 24, phase: 0.5 },
+    ],
+    objectives: [
+      { id: "l2_gold", label: "Capture Amber Vein & Sunspire Mine", type: "zoneIds", zoneIds: ["t7", "t9"] },
+      { id: "l2_stone", label: "Control 2 Stone Quarries", type: "zoneType", resourceType: "stone", target: 2 },
+      { id: "l2_total", label: "Claim 9 of 11 zones", type: "totalZones", target: 9 },
     ],
     theme: { grassA: "#6aa85c", grassB: "#57924b", grassLight: "#7cb96b", shore: "#ded0a3" },
     rivers: [
@@ -474,6 +482,9 @@ const dom = {
   collectAllBtn: document.getElementById("btn-collect-all"),
   collectAllCount: document.getElementById("collect-all-count"),
   mapTooltip: document.getElementById("map-tooltip"),
+  objectivesCard: document.getElementById("objectives-card"),
+  objSummary: document.getElementById("obj-summary"),
+  objList: document.getElementById("obj-list"),
   hudTutorialBtn: document.getElementById("btn-hud-tutorial"),
   tutorialCard: document.getElementById("tutorial-card"),
   tutorialBadge: document.getElementById("tutorial-step-badge"),
@@ -1389,6 +1400,13 @@ function spendResources(cost) {
 function updateResourceSimulation(dt) {
   if (state.screen !== "playing") return;
   state.runTime += dt;
+  if (state.remainingTime !== null) {
+    state.remainingTime = Math.max(0, state.remainingTime - dt);
+    if (state.remainingTime <= 0) {
+      showDefeatScreen("Time expired before all kingdom objectives were achieved.");
+      return;
+    }
+  }
   state.incomeTimer += dt;
   if (state.incomeTimer >= 2.2) {
     state.incomeTimer -= 2.2;
@@ -1575,6 +1593,7 @@ function updateHUD() {
     dom.collectAllCount.textContent = readyCount;
     dom.collectAllBtn.classList.toggle("hidden", readyCount === 0 || state.screen !== "playing");
   }
+  renderObjectivesUI();
 }
 
 function openModal(id) {
@@ -2052,6 +2071,7 @@ function showVictoryScreen() {
   nextBtn.style.display = isNewUnlock ? "inline-flex" : "none";
 
   dom.inspector.classList.add("hidden");
+  dom.objectivesCard.classList.add("hidden");
   spawnParticles(WORLD_WIDTH * 0.5, WORLD_HEIGHT * 0.35, "#facc15", 28);
   spawnParticles(WORLD_WIDTH * 0.35, WORLD_HEIGHT * 0.42, "#60a5fa", 22);
   spawnParticles(WORLD_WIDTH * 0.65, WORLD_HEIGHT * 0.42, "#4ade80", 22);
@@ -2070,9 +2090,64 @@ function saveLevelProgress(levelId, stars, clearSeconds, score = 0) {
   } catch (_) {}
 }
 
+function evaluateObjectives() {
+  const lvl = getCurrentLevel();
+  const defs = lvl.objectives || [{ id: "all", label: "Claim all resource zones", type: "totalZones", target: state.zones.length }];
+  return defs.map((obj) => {
+    let current = 0;
+    let target = obj.target || 1;
+    if (obj.type === "totalZones") {
+      current = state.zones.filter((z) => z.ownership === "player").length;
+      target = obj.target || state.zones.length;
+    } else if (obj.type === "zoneIds") {
+      target = obj.zoneIds.length;
+      current = obj.zoneIds.filter((id) => state.zones.some((z) => z.id === id && z.ownership === "player")).length;
+    } else if (obj.type === "zoneType") {
+      current = state.zones.filter((z) => z.type === obj.resourceType && z.ownership === "player").length;
+      target = obj.target || 1;
+    } else if (obj.type === "dominance") {
+      const playerOwned = state.zones.filter((z) => z.ownership === "player").length;
+      const rivalOwned = state.zones.filter((z) => z.ownership === "rival").length;
+      current = playerOwned;
+      target = obj.target || 1;
+      const done = playerOwned >= target && playerOwned > rivalOwned;
+      return { ...obj, current, target, done };
+    }
+    return { ...obj, current: Math.min(current, target), target, done: current >= target };
+  });
+}
+
+function renderObjectivesUI() {
+  if (!dom.objectivesCard) return;
+  if (state.screen !== "playing") {
+    dom.objectivesCard.classList.add("hidden");
+    return;
+  }
+  const results = evaluateObjectives();
+  const doneCount = results.filter((r) => r.done).length;
+  dom.objectivesCard.classList.remove("hidden");
+  dom.objSummary.textContent = `${doneCount} / ${results.length}`;
+  dom.objList.innerHTML = results
+    .map(
+      (r) =>
+        `<li class="obj-item ${r.done ? "done" : ""}"><span>${r.done ? "✓ " : ""}${r.label}</span><span class="obj-prog">${r.done ? "DONE" : `${r.current}/${r.target}`}</span></li>`
+    )
+    .join("");
+}
+
+function showDefeatScreen(reason) {
+  state.screen = "defeat";
+  document.getElementById("defeat-subtitle").textContent = reason || "Try again with faster expansion!";
+  dom.inspector.classList.add("hidden");
+  dom.objectivesCard.classList.add("hidden");
+  dom.tutorialCard.classList.add("hidden");
+  openModal("modal-defeat");
+  soundEngine.playError();
+}
+
 function checkVictoryConditions() {
-  const allOwned = state.zones.every((z) => z.ownership === "player");
-  return allOwned;
+  const results = evaluateObjectives();
+  return results.length > 0 && results.every((r) => r.done);
 }
 
 function completeZoneCapture(zone) {
@@ -2555,6 +2630,7 @@ function returnToMenu() {
   state.tutorial.active = false;
   dom.hud.classList.add("hidden");
   dom.tutorialCard.classList.add("hidden");
+  dom.objectivesCard.classList.add("hidden");
   dom.mainMenu.classList.remove("hidden");
   requestAnimationFrame(resizeCanvas);
 }
@@ -2653,6 +2729,16 @@ function bindEvents() {
   document.getElementById("btn-victory-menu").addEventListener("click", () => {
     soundEngine.playClick();
     closeModal("modal-victory");
+    returnToMenu();
+  });
+  document.getElementById("btn-defeat-retry").addEventListener("click", () => {
+    soundEngine.playClick();
+    closeModal("modal-defeat");
+    startGame();
+  });
+  document.getElementById("btn-defeat-menu").addEventListener("click", () => {
+    soundEngine.playClick();
+    closeModal("modal-defeat");
     returnToMenu();
   });
   dom.inspectorAction.addEventListener("click", () => {

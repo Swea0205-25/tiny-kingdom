@@ -73,6 +73,15 @@
       <!-- Floating Hover Tooltip -->
       <div id="map-tooltip" class="map-tooltip hidden" role="tooltip"></div>
 
+      <!-- Compact Objectives Tracker -->
+      <aside id="objectives-card" class="objectives-card hidden" aria-label="Level Objectives">
+        <div class="obj-header">
+          <span>🎯 Objectives</span>
+          <span id="obj-summary" class="obj-summary">0 / 1</span>
+        </div>
+        <ul id="obj-list" class="obj-list"></ul>
+      </aside>
+
       <!-- Level 1 Interactive Tutorial Coach Card -->
       <aside id="tutorial-card" class="tutorial-card hidden" aria-live="polite" aria-label="Level 1 Interactive Tutorial">
         <div class="tutorial-top">
@@ -247,6 +256,19 @@
             <button id="btn-victory-next" class="menu-btn primary compact" type="button">Next Level →</button>
             <button id="btn-victory-replay" class="menu-btn compact" type="button">Replay</button>
             <button id="btn-victory-menu" class="menu-btn compact" type="button">Main Menu</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Defeat / Time Up Modal -->
+      <div id="modal-defeat" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="defeat-title">
+        <div class="modal-panel victory-panel">
+          <div class="victory-crown" aria-hidden="true">⌛</div>
+          <h2 id="defeat-title" class="victory-title">Time Expired!</h2>
+          <p id="defeat-subtitle" class="victory-subtitle">Try managing your resources earlier and timing captures around patrols.</p>
+          <div class="victory-actions">
+            <button id="btn-defeat-retry" class="menu-btn primary compact" type="button">↻ Retry Level</button>
+            <button id="btn-defeat-menu" class="menu-btn compact" type="button">Main Menu</button>
           </div>
         </div>
       </div>
