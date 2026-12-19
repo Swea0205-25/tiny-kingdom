@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>G0076 — Tiny Kingdom</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- Top Strategy HUD -->
+    <header id="hud" class="hud" aria-label="Kingdom HUD">
+      <div class="hud-group hud-resources">
+        <div class="resource-pill" data-resource="wood" title="Wood">
+          <span class="res-icon res-wood" aria-hidden="true">🌲</span>
+          <div class="res-meta">
+            <span class="res-value" id="res-wood">0</span>
+            <span class="res-rate" id="rate-wood">+0</span>
+          </div>
+        </div>
+        <div class="resource-pill" data-resource="stone" title="Stone">
+          <span class="res-icon res-stone" aria-hidden="true">🪨</span>
+          <div class="res-meta">
+            <span class="res-value" id="res-stone">0</span>
+            <span class="res-rate" id="rate-stone">+0</span>
+          </div>
+        </div>
+        <div class="resource-pill" data-resource="food" title="Food">
+          <span class="res-icon res-food" aria-hidden="true">🌾</span>
+          <div class="res-meta">
+            <span class="res-value" id="res-food">0</span>
+            <span class="res-rate" id="rate-food">+0</span>
+          </div>
+        </div>
+        <div class="resource-pill" data-resource="gold" title="Gold">
+          <span class="res-icon res-gold" aria-hidden="true">🪙</span>
+          <div class="res-meta">
+            <span class="res-value" id="res-gold">0</span>
+            <span class="res-rate" id="rate-gold">+0</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="hud-group hud-center">
+        <div class="kingdom-badge">
+          <span class="kingdom-dot"></span>
+          <span id="hud-level-name">Tiny Kingdom</span>
+        </div>
+        <div class="territory-meter" title="Territory Progress">
+          <div class="territory-bar">
+            <div class="territory-fill" id="territory-fill"></div>
+          </div>
+          <span class="territory-label" id="territory-label">1 / 8 Zones</span>
+        </div>
+      </div>
+
+      <div class="hud-group hud-actions">
+        <span class="edition-tag">G0076</span>
+      </div>
+    </header>
+
+    <!-- Main Game Canvas Stage -->
+    <main id="stage" class="stage">
+      <canvas id="gameCanvas" aria-label="Tiny Kingdom Strategy Map"></canvas>
+      <div id="status-banner" class="status-banner" aria-live="polite">
+        Single-screen 2D strategy canvas initialized
+      </div>
+    </main>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>
