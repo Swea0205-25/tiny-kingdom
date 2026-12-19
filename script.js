@@ -467,6 +467,10 @@ const state = {
   rivalProgress: 0,
   rivalTerritoryCanvas: null,
   rivalTerritoryDirty: true,
+  shortageTimer: 0,
+  activeShortage: null,
+  toastText: "",
+  toastTimer: 0,
   clouds: [
     { x: 180, y: 160, rx: 120, ry: 48, speed: 12 },
     { x: 760, y: 290, rx: 150, ry: 55, speed: 9 },
@@ -1280,6 +1284,29 @@ function renderMap(t, dt) {
   // Update & render particles
   updateAndDrawParticles(ctx, dt);
 
+  // Floating toast banner for strategic events (shortage / rival alert)
+  if (state.toastTimer > 0 && state.toastText) {
+    state.toastTimer = Math.max(0, state.toastTimer - dt);
+    ctx.save();
+    ctx.globalAlpha = Math.min(1, state.toastTimer * 1.8);
+    ctx.font = "800 13px 'Segoe UI', system-ui, sans-serif";
+    const tw = ctx.measureText(state.toastText).width + 28;
+    const tx = WORLD_WIDTH * 0.5;
+    const ty = 46;
+    ctx.fillStyle = "rgba(127, 29, 29, 0.9)";
+    ctx.strokeStyle = "#fca5a5";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(tx - tw * 0.5, ty - 15, tw, 30, 999);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "#fef2f2";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(state.toastText, tx, ty + 0.5);
+    ctx.restore();
+  }
+
   // Update & render floating resource popups
   updateAndDrawFloatingTexts(ctx, dt);
 
@@ -1440,6 +1467,20 @@ function updateZoneAvailability() {
   });
 }
 
+function getZoneCaptureCost(zone) {
+  const mult = zone.ownership === "rival" ? 1.25 : 1;
+  const out = {};
+  RESOURCE_KEYS.forEach((k) => {
+    out[k] = Math.round((zone.cost[k] || 0) * mult);
+  });
+  return out;
+}
+
+function showEventToast(text, duration = 4.2) {
+  state.toastText = text;
+  state.toastTimer = duration;
+}
+
 function addResources(delta, showPopupAt = null, flash = true) {
   let offsetY = 0;
   RESOURCE_KEYS.forEach((key) => {
@@ -1484,8 +1525,35 @@ function updateResourceSimulation(dt) {
   state.incomeTimer += dt;
   if (state.incomeTimer >= 2.2) {
     state.incomeTimer -= 2.2;
-    addResources(state.rates, null, false);
+    const actualRates = { ...state.rates };
+    if (state.activeShortage) {
+      const k = state.activeShortage.resource;
+      actualRates[k] = Math.max(1, Math.floor(actualRates[k] * 0.5));
+    }
+    addResources(actualRates, null, false);
     if (state.selectedId) renderInspector();
+  }
+
+  // Strategic resource shortage events (Levels 3 & 4)
+  const lvl = getCurrentLevel();
+  if (lvl.shortageInterval) {
+    if (state.activeShortage) {
+      state.activeShortage.remaining -= dt;
+      if (state.activeShortage.remaining <= 0) {
+        state.activeShortage = null;
+        showEventToast("Supply lines restored!", 2.8);
+      }
+    } else {
+      state.shortageTimer += dt;
+      if (state.shortageTimer >= lvl.shortageInterval) {
+        state.shortageTimer = 0;
+        const pool = RESOURCE_KEYS;
+        const res = pool[Math.floor(Math.random() * pool.length)];
+        state.activeShortage = { resource: res, remaining: 12 };
+        showEventToast(`⚠ ${RESOURCE_META[res].label} Shortage: -50% yield for 12s`, 4.4);
+        soundEngine.playError();
+      }
+    }
   }
 
   // Castle tax cycle
@@ -2200,6 +2268,10 @@ function initializeLevelState() {
   state.rivalTargetId = null;
   state.rivalProgress = 0;
   state.rivalTerritoryDirty = true;
+  state.shortageTimer = 0;
+  state.activeShortage = null;
+  state.toastText = "";
+  state.toastTimer = 0;
   state.selectedId = null;
   state.castleTaxTimer = 0;
   state.castleTaxReady = false;
@@ -2243,16 +2315,17 @@ function startZoneCapture(zone) {
     spawnFloatingText(zone.x, zone.y - 32, "Blocked! Wait for patrol", "#fca5a5", 13);
     return false;
   }
-  if (!canAfford(zone.cost)) {
+  const effectiveCost = getZoneCaptureCost(zone);
+  if (!canAfford(effectiveCost)) {
     soundEngine.playError();
     spawnFloatingText(zone.x, zone.y - 32, "Not enough resources", "#fca5a5", 13);
     return false;
   }
-  spendResources(zone.cost);
+  spendResources(effectiveCost);
   zone.captureStatus = "capturing";
   zone.captureProgress = 0;
   soundEngine.playCaptureStart();
-  spawnParticles(zone.x, zone.y, "#38bdf8", 10);
+  spawnParticles(zone.x, zone.y, zone.ownership === "rival" ? "#f87171" : "#38bdf8", 10);
   renderInspector();
   return true;
 }
@@ -2378,11 +2451,21 @@ function checkVictoryConditions() {
 function completeZoneCapture(zone) {
   const prevLocked = new Set(state.zones.filter((z) => z.captureStatus === "locked").map((z) => z.id));
 
+  const wasRival = zone.ownership === "rival";
   zone.ownership = "player";
   zone.captureStatus = "owned";
   zone.captureProgress = 1;
   zone.harvestTimer = 0;
   zone.harvestReady = true;
+  if (wasRival) {
+    state.rivalTerritoryDirty = true;
+    state.score += 90;
+    spawnFloatingText(zone.x, zone.y - 52, "RECLAIMED!", "#93c5fd", 13);
+  }
+  if (state.rivalTargetId === zone.id) {
+    state.rivalTargetId = null;
+    state.rivalProgress = 0;
+  }
 
   addResources(zone.captureBonus, { x: zone.x, y: zone.y - 28 }, true);
   state.score += 120 + (zone.type === "gold" ? 80 : 0);
@@ -2784,17 +2867,19 @@ function renderInspector() {
     dom.inspectorAction.disabled = true;
     dom.inspectorAction.textContent = "Capturing...";
   } else if (z.captureStatus === "available") {
-    dom.inspectorStatus.textContent = "Available";
-    dom.inspectorStatus.className = "status-chip available";
-    dom.inspectorCosts.innerHTML = RESOURCE_KEYS.filter((k) => z.cost[k] > 0)
+    const isContest = z.ownership === "rival";
+    const effCost = getZoneCaptureCost(z);
+    dom.inspectorStatus.textContent = isContest ? "Contested" : "Available";
+    dom.inspectorStatus.className = `status-chip ${isContest ? "capturing" : "available"}`;
+    dom.inspectorCosts.innerHTML = RESOURCE_KEYS.filter((k) => effCost[k] > 0)
       .map((k) => {
-        const ok = state.resources[k] >= z.cost[k];
-        return `<span class="cost-chip ${ok ? "ok" : "short"}">${RESOURCE_META[k].icon} ${z.cost[k]}</span>`;
+        const ok = state.resources[k] >= effCost[k];
+        return `<span class="cost-chip ${ok ? "ok" : "short"}">${RESOURCE_META[k].icon} ${effCost[k]}</span>`;
       })
       .join("");
-    const affordable = canAfford(z.cost);
+    const affordable = canAfford(effCost);
     dom.inspectorAction.disabled = !affordable || !!z.blocked;
-    dom.inspectorAction.textContent = z.blocked ? "Blocked by Patrol" : affordable ? "Capture Zone" : "Need Resources";
+    dom.inspectorAction.textContent = z.blocked ? "Blocked by Patrol" : affordable ? (isContest ? "Reclaim Zone" : "Capture Zone") : "Need Resources";
   } else {
     dom.inspectorStatus.textContent = "Locked";
     dom.inspectorStatus.className = "status-chip locked";
