@@ -372,6 +372,8 @@ const state = {
   runTime: 0,
   expansionWaves: [],
   clickRipples: [],
+  shakeTime: 0,
+  shakeStrength: 0,
   floatingTexts: [],
   particles: [],
   terrainCanvas: null,
@@ -1005,7 +1007,15 @@ function renderMap(t, dt) {
   ctx.fillRect(0, 0, width, height);
 
   ctx.save();
-  ctx.translate(offsetX, offsetY);
+  let shakeX = 0;
+  let shakeY = 0;
+  if (state.shakeTime > 0) {
+    state.shakeTime = Math.max(0, state.shakeTime - dt);
+    const mag = state.shakeStrength * (state.shakeTime / 0.22);
+    shakeX = (Math.random() - 0.5) * mag * 2;
+    shakeY = (Math.random() - 0.5) * mag * 2;
+  }
+  ctx.translate(offsetX + shakeX, offsetY + shakeY);
   ctx.scale(scale, scale);
 
   // Cached static map terrain
@@ -1445,6 +1455,8 @@ function syncSoundControls() {
   dom.sliderAmbient.value = Math.round(soundEngine.settings.ambientVolume * 100);
   dom.sfxLabel.textContent = `${dom.sliderSfx.value}%`;
   dom.ambientLabel.textContent = `${dom.sliderAmbient.value}%`;
+  const hudSoundBtn = document.getElementById("btn-hud-sound");
+  if (hudSoundBtn) hudSoundBtn.textContent = soundEngine.settings.enabled ? "🔊" : "🔇";
 }
 
 function drawZoneConnections(c, level, t) {
@@ -1779,6 +1791,9 @@ function initializeLevelState() {
   state.castleTaxReady = false;
   state.runTime = 0;
   state.expansionWaves = [];
+  state.clickRipples = [];
+  state.shakeTime = 0;
+  state.hoveredId = null;
   state.incomeTimer = 0;
   state.totalGathered = 0;
   state.floatingTexts = [];
@@ -1894,6 +1909,8 @@ function completeZoneCapture(zone) {
   });
 
   soundEngine.playCaptureComplete();
+  state.shakeTime = 0.22;
+  state.shakeStrength = 5;
   spawnParticles(zone.x, zone.y, "#facc15", 22);
   spawnParticles(zone.x, zone.y, KINGDOM_COLOR_LIGHT, 16);
   updateHUD();
@@ -2072,12 +2089,17 @@ function screenToWorld(clientX, clientY) {
 
 function findEntityAt(wx, wy) {
   const lvl = getCurrentLevel();
-  if (Math.hypot(wx - lvl.castle.x, wy - lvl.castle.y) <= 52) {
+  // Generous hitbox for floating Royal Tax bubble
+  if (state.castleTaxReady && Math.hypot(wx - (lvl.castle.x - 36), wy - (lvl.castle.y - 46)) <= 22) {
+    return { kind: "castle", id: "castle", x: lvl.castle.x, y: lvl.castle.y };
+  }
+  if (Math.hypot(wx - lvl.castle.x, wy - lvl.castle.y) <= 56) {
     return { kind: "castle", id: "castle", x: lvl.castle.x, y: lvl.castle.y };
   }
   for (let i = state.zones.length - 1; i >= 0; i--) {
     const z = state.zones[i];
-    if (Math.hypot(wx - z.x, wy - z.y) <= 44) {
+    // Generous hitbox for harvest bubble or zone center
+    if ((z.ownership === "player" && z.harvestReady && Math.hypot(wx - (z.x - 24), wy - (z.y - 26)) <= 22) || Math.hypot(wx - z.x, wy - z.y) <= 48) {
       return { kind: "zone", id: z.id, zone: z };
     }
   }
@@ -2150,6 +2172,7 @@ function bindEvents() {
     soundEngine.settings.enabled = dom.toggleMasterSound.checked;
     soundEngine.saveSettings();
     soundEngine.syncAmbient();
+    syncSoundControls();
     soundEngine.playClick();
   });
   dom.toggleAmbient.addEventListener("change", () => {
@@ -2267,6 +2290,42 @@ function bindEvents() {
       collectZoneHarvest(hit.zone);
     } else {
       selectEntity(null);
+    }
+  });
+  window.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") {
+      const openBackdrop = document.querySelector(".modal-backdrop:not(.hidden)");
+      if (openBackdrop) {
+        soundEngine.playClick();
+        openBackdrop.classList.add("hidden");
+      } else if (state.screen === "playing" && state.selectedId) {
+        soundEngine.playClick();
+        selectEntity(null);
+      }
+      return;
+    }
+    if (state.screen !== "playing") return;
+    if (e.key === "c" || e.key === "C") {
+      collectAllReady();
+    } else if (e.key === "m" || e.key === "M") {
+      soundEngine.settings.enabled = !soundEngine.settings.enabled;
+      soundEngine.saveSettings();
+      soundEngine.syncAmbient();
+      syncSoundControls();
+    } else if (e.key === "Enter" || e.key === " ") {
+      if (state.selectedId === "castle") {
+        if (state.castleTaxReady) {
+          e.preventDefault();
+          collectCastleTax();
+        }
+      } else if (state.selectedId) {
+        const z = state.zones.find((item) => item.id === state.selectedId);
+        if (z) {
+          e.preventDefault();
+          if (z.ownership === "player") collectZoneHarvest(z);
+          else startZoneCapture(z);
+        }
+      }
     }
   });
   window.addEventListener("resize", resizeCanvas);
