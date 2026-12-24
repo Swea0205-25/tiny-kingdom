@@ -593,6 +593,8 @@ const dom = {
   rateFood: document.getElementById("rate-food"),
   rateGold: document.getElementById("rate-gold"),
   levelName: document.getElementById("hud-level-name"),
+  hudTimer: document.getElementById("hud-timer"),
+  hudScore: document.getElementById("hud-score"),
   territoryFill: document.getElementById("territory-fill"),
   territoryLabel: document.getElementById("territory-label"),
   inspector: document.getElementById("inspector"),
@@ -1609,7 +1611,9 @@ function updateResourceSimulation(dt) {
   if (state.screen !== "playing") return;
   state.runTime += dt;
   if (state.remainingTime !== null) {
+    const prevSec = Math.ceil(state.remainingTime);
     state.remainingTime = Math.max(0, state.remainingTime - dt);
+    if (Math.ceil(state.remainingTime) !== prevSec) updateHUD();
     if (state.remainingTime <= 0) {
       showDefeatScreen("Time expired before all kingdom objectives were achieved.");
       return;
@@ -1950,6 +1954,16 @@ function updateHUD() {
   const total = state.zones.length || lvl.zonesCount;
   const ownedCount = state.zones.filter((z) => z.ownership === "player").length;
   dom.levelName.textContent = lvl.name;
+  if (dom.hudScore) dom.hudScore.textContent = `★ ${Math.floor(state.score)}`;
+  if (dom.hudTimer) {
+    if (state.remainingTime !== null) {
+      dom.hudTimer.classList.remove("hidden");
+      dom.hudTimer.textContent = `⏱ ${formatTime(state.remainingTime)}`;
+      dom.hudTimer.classList.toggle("warn", state.remainingTime <= 30);
+    } else {
+      dom.hudTimer.classList.add("hidden");
+    }
+  }
   dom.territoryLabel.textContent = `${ownedCount} / ${total} Zones`;
   dom.territoryFill.style.width = `${Math.max(4, (ownedCount / total) * 100)}%`;
 
@@ -1971,26 +1985,37 @@ function closeModal(id) {
   if (el) el.classList.add("hidden");
 }
 
+function isLevelUnlocked(levelId) {
+  if (levelId === 0) return true;
+  return Boolean(state.progress[levelId - 1]?.stars > 0);
+}
+
 function renderLevelCards() {
   dom.levelGrid.innerHTML = "";
   LEVELS.forEach((lvl) => {
+    const unlocked = isLevelUnlocked(lvl.id);
     const stars = state.progress[lvl.id]?.stars || 0;
     const card = document.createElement("button");
     card.type = "button";
-    card.className = `level-card ${lvl.id === state.selectedLevelId ? "selected" : ""}`;
+    card.disabled = !unlocked;
+    card.className = `level-card ${lvl.id === state.selectedLevelId ? "selected" : ""} ${unlocked ? "" : "locked"}`;
     card.innerHTML = `
       <div class="level-swatch" style="background: ${lvl.swatch}">
         <span>${lvl.difficulty}</span>
-        <span>${"★".repeat(stars)}${"☆".repeat(3 - stars)}</span>
+        <span>${unlocked ? `${"★".repeat(stars)}${"☆".repeat(3 - stars)}` : "🔒 Locked"}</span>
       </div>
-      <div class="level-name">${lvl.name}</div>
+      <div class="level-name">${lvl.id + 1}. ${lvl.name}</div>
       <div class="level-desc">${lvl.description}</div>
       <div class="level-meta">
         <span>${lvl.zonesCount} Resource Zones</span>
-        <span>${lvl.id === state.selectedLevelId ? "Selected" : "Select →"}</span>
+        <span>${!unlocked ? `Complete Level ${lvl.id}` : lvl.id === state.selectedLevelId ? "Selected" : "Select →"}</span>
       </div>
     `;
     card.addEventListener("click", () => {
+      if (!unlocked) {
+        soundEngine.playError();
+        return;
+      }
       soundEngine.playClick();
       state.selectedLevelId = lvl.id;
       dom.menuSelectedLevel.textContent = lvl.name;
